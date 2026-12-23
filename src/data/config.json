@@ -1,15 +1,18 @@
 {
-  "note": "Shop settings. null means the client has not supplied it yet, and the site shows a marked placeholder. After a change run: node build.mjs",
+  "note": "Shop settings. null means the client has not supplied it yet, and the site shows a marked placeholder. whatsapp is the number that gets every WhatsApp button and order. allSamples true shows the Sample label on every product; set it to false when products.json holds the shop’s own confirmed list. After a change run: node build.mjs",
   "name": "CellExpress",
   "tagline": "Everything for you",
   "preview": true,
+  "allSamples": true,
   "siteUrl": null,
-  "whatsapp": null,
-  "phone": null,
-  "email": null,
-  "address": null,
-  "hours": null,
-  "mapUrl": null,
-  "sampleTerms": { "cashDiscount": 0.02, "months": 12 },
-  "payment": { "active": "demo", "orderApi": null }
+  "whatsapp": "076 646 2523",
+  "phone": "070 389 3033",
+  "phoneOnWhatsapp": true,
+  "email": "cellexpress.lk@gmail.com",
+  "address": { "street": "71B, 743 New Kandy Rd", "city": "Malabe", "postcode": "10115" },
+  "hours": "Monday to Sunday, 9:00 AM to 7:30 PM",
+  "hoursCode": "Mo-Su 09:00-19:30",
+  "mapUrl": "https://www.google.com/maps/place/CellExpress/data=!4m2!3m1!1s0x3ae257004aa06d83:0xeb67f0e5cacaf124",
+  "instagram": "https://www.instagram.com/cell_express.lk/",
+  "sampleTerms": { "cashDiscount": 0.02, "months": 12 }
 }

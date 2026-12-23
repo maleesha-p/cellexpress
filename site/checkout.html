@@ -2,18 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Checkout | CellExpress</title>
-<meta name="description" content="Checkout.">
+<meta name="description" content="Send your order to the shop on WhatsApp.">
 <meta name="robots" content="noindex">
-<meta property="og:title" content="Checkout | CellExpress"><meta property="og:description" content="Checkout."><meta property="og:type" content="website">
+<meta property="og:title" content="Checkout | CellExpress"><meta property="og:description" content="Send your order to the shop on WhatsApp."><meta property="og:type" content="website">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="assets/brand/favicon.png" type="image/png">
+<script>/* Scroll motion is on only when it can work. If motion.js does not start, everything shows. */
+(function(d){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;d.classList.add('anim');setTimeout(function(){if(!window.CE_MOTION)d.classList.remove('anim')},1500)})(document.documentElement)</script>
 <link rel="stylesheet" href="site.css">
 </head>
 <body data-page="checkout">
 <a class="skip" href="#main">Skip to content</a>
-<p class="notice">Preview. iPhone models, iPhone prices and contact details are samples.</p>
+<p class="notice">Preview. Products, prices and stock are samples.</p>
 <header class="head">
 <a class="mark" href="index.html" aria-label="CellExpress, home"><img src="assets/brand/mark-black.png" width="160" height="106" alt=""></a>
 <button id="menu-button" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
@@ -22,24 +24,24 @@
 </header>
 <main id="main" tabindex="-1">
 <div class="wrap cart"><h1>Checkout</h1><div id="blocked" hidden><p class="lead">Your bag is empty or has an item that cannot be ordered.</p><a class="button" href="cart.html">Open the bag</a></div>
-<div id="checkout-body" class="two" hidden><form id="checkout" novalidate><p id="declined" class="alert" tabindex="-1" hidden>The demo payment was declined. No money was taken and your bag is unchanged. Try again, or order on WhatsApp.</p>
-<fieldset><legend>Your details</legend><div class="pairs"><div class="field"><label for="first">First name</label><input id="first" name="first" type="text" autocomplete="given-name" aria-describedby="first-error" required ><p id="first-error" class="error"></p></div><div class="field"><label for="last">Last name</label><input id="last" name="last" type="text" autocomplete="family-name" aria-describedby="last-error" required ><p id="last-error" class="error"></p></div><div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-error" required ><p id="email-error" class="error"></p></div><div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" aria-describedby="phone-error" required ><p id="phone-error" class="error"></p></div></div></fieldset>
-<fieldset><legend>How would you like to get it?</legend><div class="choice"><label><input type="radio" name="method" value="delivery" checked><span><strong>Delivery</strong><small>Fee and time to be confirmed by the shop</small></span></label><label><input type="radio" name="method" value="pickup"><span><strong>Store pickup</strong><small>Shop address to be added</small></span></label></div>
-<div id="address-fields" class="pairs"><div class="field full"><label for="address">Address</label><input id="address" name="address" type="text" autocomplete="street-address" aria-describedby="address-error" required ><p id="address-error" class="error"></p></div><div class="field"><label for="city">City</label><input id="city" name="city" type="text" autocomplete="address-level2" aria-describedby="city-error" required ><p id="city-error" class="error"></p></div></div>
-<div class="field"><label for="notes">Notes (optional)</label><textarea id="notes" name="notes" rows="2" maxlength="300"></textarea></div></fieldset>
-<fieldset><legend>How would you like to pay?</legend><div class="choice"><label><input type="radio" name="payment" value="card" checked><span><strong>Pay by card</strong><small>Demo only. No money is taken and no card number is asked for.</small></span></label><label><input type="radio" name="payment" value="whatsapp"><span><strong>Order on WhatsApp</strong><small>We prepare the message and you send it</small></span></label></div></fieldset>
-<p id="form-error" class="alert" role="alert" hidden></p><button class="button" id="place" type="submit">Continue to demo payment</button><p class="hint">Your details stay in this browser tab in this preview. They are not sent anywhere.</p></form><aside class="summary" aria-labelledby="sum-h"><h2 id="sum-h">Your order</h2><ul id="order-lines"></ul><dl><div><dt id="get-label">Delivery</dt><dd id="get-value">To be confirmed</dd></div><div class="total"><dt>Total</dt><dd id="order-total"></dd></div></dl><p class="hint" id="fee-note">The delivery fee is not included. The shop has not set it yet.</p><a class="more" href="cart.html">Edit bag</a></aside></div></div>
+<div id="checkout-body" class="two" hidden><div><section id="again" class="again" aria-labelledby="again-h" hidden><h2 id="again-h">Did WhatsApp open?</h2><p>Your order reaches the shop only when you press send in WhatsApp. Your bag is still here.</p><div class="actions"><a class="button" id="wa-again" href="checkout.html">Open WhatsApp again</a><button class="button quiet" type="button" id="wa-copy">Copy message</button></div><details><summary>See the message</summary><textarea id="wa-text" rows="12" readonly aria-label="Your order message"></textarea></details><p class="again-more"><a href="tel:+94703893033">Call 070 389 3033</a><button class="text-button" type="button" id="wa-empty">Empty bag</button></p></section>
+<form id="checkout" novalidate>
+<fieldset><legend>Your details</legend><div class="pairs"><div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" aria-describedby="name-error" required maxlength="80"><p id="name-error" class="error"></p></div><div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" aria-describedby="phone-error" required maxlength="20"><p id="phone-error" class="error"></p></div></div></fieldset>
+<fieldset><legend>How would you like to get it?</legend><div class="choice"><label><input type="radio" name="method" value="delivery" checked><span><strong>Delivery</strong><small>Island-wide. The shop confirms the fee and time.</small></span></label><label><input type="radio" name="method" value="pickup"><span><strong>Store pickup</strong><small>71B, 743 New Kandy Rd, Malabe 10115</small></span></label></div>
+<div id="address-fields" class="pairs"><div class="field full"><label for="address">Address</label><input id="address" name="address" type="text" autocomplete="street-address" aria-describedby="address-error" required maxlength="160"><p id="address-error" class="error"></p></div><div class="field"><label for="city">City</label><input id="city" name="city" type="text" autocomplete="address-level2" aria-describedby="city-error" required maxlength="60"><p id="city-error" class="error"></p></div></div>
+<div class="field"><label for="notes">Note (optional)</label><textarea id="notes" name="notes" rows="2" maxlength="300"></textarea></div></fieldset>
+<button class="button" id="place" type="submit">Order on WhatsApp</button><p class="hint">WhatsApp opens with your order typed in. Check it and press send.</p></form></div><aside class="summary" aria-labelledby="sum-h"><h2 id="sum-h">Your order</h2><ul id="order-lines"></ul><dl><div><dt id="get-label">Delivery</dt><dd id="get-value">To be confirmed</dd></div><div class="total"><dt>Total</dt><dd id="order-total"></dd></div></dl><p class="hint" id="fee-note">The delivery fee is not included. The shop confirms it on WhatsApp.</p><a class="more" href="cart.html">Edit bag</a></aside></div></div>
 </main>
 <footer class="foot">
 <div class="foot-in">
 <img class="foot-logo" src="assets/brand/logo-white.png" width="720" height="422" alt="CellExpress. Everything for you" loading="lazy">
 <nav aria-label="Shop"><h2>Shop</h2><a href="shop.html">All products</a><a href="shop.html?category=iphone">iPhone</a><a href="shop.html?category=charging">Charging</a><a href="shop.html?category=audio">Audio</a><a href="shop.html?category=cases">Cases</a><a href="shop.html?category=camera">Camera protection</a><a href="compare.html">Compare iPhone</a></nav>
 <nav aria-label="Help"><h2>Help</h2><a href="store.html">Store and contact</a><a href="delivery.html">Delivery</a><a href="returns.html">Returns</a><a href="warranty.html">Warranty</a><a href="privacy.html">Privacy</a></nav>
+<div class="foot-shop"><h2>Visit</h2><p>71B, 743 New Kandy Rd<br>Malabe 10115</p><p>Monday to Sunday<br>9:00 AM to 7:30 PM</p><a href="tel:+94703893033">070 389 3033</a><a href="https://wa.me/94766462523?text=Hello%20CellExpress%2C%20I%20have%20a%20question." target="_blank" rel="noopener">076 646 2523 (WhatsApp)</a><a href="mailto:cellexpress.lk@gmail.com">cellexpress.lk@gmail.com</a><a href="https://www.instagram.com/cell_express.lk/" target="_blank" rel="noopener">Instagram</a></div>
 </div>
 <p class="legal">CellExpress is an independent shop. It is not an Apple Store and does not present itself as an Apple Authorised Reseller. Apple, iPhone, iPad, EarPods and Lightning are trademarks of Apple Inc. Other names belong to their owners. Product pictures are our own illustrations, not maker photos.</p>
 </footer>
-<dialog id="chat" aria-labelledby="chat-title"><h2 id="chat-title">Your WhatsApp message</h2><p>The shop’s WhatsApp number is not set yet, so nothing is sent. This is the message that will open in WhatsApp.</p><textarea id="chat-text" rows="7" readonly aria-label="Message"></textarea><div class="actions"><button class="button" type="button" id="chat-copy">Copy message</button><form method="dialog"><button class="button quiet">Close</button></form></div></dialog>
 <p id="live" class="sr" role="status"></p>
-<script src="data.js"></script><script src="store.js"></script><script src="payments.js"></script><script src="app.js"></script>
+<script src="motion.js" onerror="document.documentElement.classList.remove('anim')"></script><script src="data.js"></script><script src="store.js"></script><script src="app.js"></script>
 </body>
 </html>

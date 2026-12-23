@@ -14,12 +14,14 @@
   menu.addEventListener('click', () => toggle(menu.getAttribute('aria-expanded') !== 'true'));
   addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { toggle(false); menu.focus(); } });
   const count = () => { const n = bag.count(); $('#bag-count').textContent = n || ''; $('#bag-link').setAttribute('aria-label', `Bag, ${n} ${n === 1 ? 'item' : 'items'}`); };
-  count(); addEventListener('bag', count); addEventListener('storage', () => { count(); if (page === 'cart') drawCart(); }); addEventListener('pageshow', count);
+  count(); addEventListener('bag', () => { count(); const n = $('#bag-count'); if (!matchMedia('(prefers-reduced-motion:reduce)').matches && n.textContent && n.animate) n.animate({ transform: ['scale(1)', 'scale(1.3)', 'scale(1)'] }, { duration: 380, easing: 'ease' }); }); addEventListener('storage', () => { count(); if (page === 'cart') drawCart(); }); addEventListener('pageshow', count);
 
-  // WhatsApp. Without a shop number this only shows the text. It never opens a chat.
-  const chat = $('#chat'), chatText = $('#chat-text');
+  // WhatsApp. Opens a chat with the message typed in; the customer presses send. It uses the same tab,
+  // so popup blockers do not stop it. Without a shop number in config.json it only shows the text.
+  const chat = $('#chat'), chatText = $('#chat-text'), LIMIT = 8000;
+  const link = text => `https://wa.me/${D.config.whatsapp}?text=${encodeURIComponent(text.toWellFormed?.() ?? text)}`;
   function whatsapp(text) {
-    if (D.config.whatsapp) { window.open(`https://wa.me/${D.config.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); return; }
+    if (D.config.whatsapp) { location.href = link(text); return; }
     chatText.value = text; $('#chat-copy').textContent = 'Copy message'; chat.showModal();
   }
   async function copy(area, button) {
@@ -27,17 +29,52 @@
     try { await navigator.clipboard.writeText(area.value); done = true; } catch { area.select(); try { done = document.execCommand('copy'); } catch {} }
     button.textContent = done ? 'Copied' : 'Select the text and copy it';
   }
-  $('#chat-copy').addEventListener('click', e => copy(chatText, e.target));
-  chat.addEventListener('click', e => { if (e.target === chat) chat.close(); });
+  $('#chat-copy')?.addEventListener('click', e => copy(chatText, e.target));
+  chat?.addEventListener('click', e => { if (e.target === chat) chat.close(); });
   $$('[data-chat]').forEach(b => b.addEventListener('click', () => whatsapp(`Hello ${D.config.name}, I have a question.`)));
-  const lineText = l => `${l.qty} x ${l.name}${l.label ? ` (${l.label})` : ''}${l.note ? `, for ${l.note}` : ''}: ${money(l.unit * l.qty)}${l.sample ? ' (sample price)' : ''}`;
+  // Order messages
+  const itemText = (l, i, short) => {
+    const p = CE.byId[l.id], has = CE.values(p, l.v) || [], n = i == null ? '' : `${i + 1}. `, sum = l.unit * l.qty;
+    const about = [...has.map((x, k) => short ? x.name : `${p.options[k].name}: ${x.name}`), l.note && `For: ${l.note}`].filter(Boolean);
+    if (short) return `${n}${l.name}${about.length ? ` (${about.join(', ')})` : ''}, ${l.qty} x ${money(l.unit)} = ${money(sum)}`;
+    return [n + l.name, ...about, `${l.qty} x ${money(l.unit)} = ${money(sum)}`].join('\n');
+  };
+  const sampleNote = lines => lines.some(l => l.sample) ? 'Preview website: prices are samples, to be confirmed by the shop.' : null;
+  // short puts each item on one line; max stops after that many items. Both are only for very full bags.
+  const orderText = (o, short = false, max = Infinity) => {
+    const c = o.customer, pick = c.method === 'pickup', rest = o.lines.length - max;
+    return [`Hello ${D.config.name}, I would like to order:`, '', o.lines.slice(0, max).map((l, i) => itemText(l, i, short)).join(short ? '\n' : '\n\n'),
+      rest > 0 ? `...and ${rest} more items. I will send the full list next.` : null, '', `Total: ${money(o.total)}`, pick ? null : 'Delivery fee: to be confirmed by the shop', sampleNote(o.lines), '',
+      `Name: ${c.name}`, `Phone: ${c.phone}`, pick ? 'Store pickup' : `Deliver to: ${c.address}, ${c.city}`, c.notes ? `Note: ${c.notes}` : null].filter(x => x != null).join('\n');
+  };
+  const orderLink = o => {
+    for (const short of [false, true]) { const u = link(orderText(o, short)); if (u.length <= LIMIT) return u; }
+    let n = o.lines.length; while (n > 1 && link(orderText(o, true, n)).length > LIMIT) n--;
+    return link(orderText(o, true, n));
+  };
 
-  // Changes a picture only after the new one has loaded.
+  // Changes a picture only after the new one has loaded, then fades from the old one to the new one.
+  const calm = matchMedia('(prefers-reduced-motion:reduce)'), ease = 'cubic-bezier(.2,.7,.2,1)';
+  function fadeFrom(img) {
+    if (calm.matches || !img.animate || !img.complete) return;
+    $$('.ghost').forEach(x => x.remove());
+    const g = img.cloneNode(); g.removeAttribute('id'); g.className = 'ghost'; g.alt = ''; g.setAttribute('aria-hidden', 'true'); g.loading = 'eager';
+    Object.assign(g.style, { left: img.offsetLeft + 'px', top: img.offsetTop + 'px', width: img.offsetWidth + 'px', height: img.offsetHeight + 'px' });
+    img.after(g); g.animate({ opacity: [1, 0] }, { duration: 420, easing: 'ease', fill: 'forwards' }).onfinish = () => g.remove();
+    img.animate({ opacity: [0, 1], transform: ['scale(.985)', 'none'] }, { duration: 420, easing: ease });
+  }
+  function tint(box, colour) {
+    const was = getComputedStyle(box).backgroundColor; box.style.setProperty('--stage', colour);
+    if (calm.matches || !box.animate || getComputedStyle(box).backgroundColor === was) return;
+    $$('.tint', box).forEach(x => x.remove());
+    const t = el('span', { className: 'tint' }); t.style.background = was; box.prepend(t);
+    t.animate({ opacity: [1, 0] }, { duration: 600, easing: 'ease', fill: 'forwards' }).onfinish = () => t.remove();
+  }
   let swapId = 0;
   function swap(img, src, srcset, alt) {
     const id = ++swapId, next = new Image(); next.sizes = img.sizes; if (srcset) next.srcset = srcset; next.src = src;
-    const put = () => { if (id !== swapId) return; if (srcset) img.srcset = srcset; else img.removeAttribute('srcset'); img.src = src; img.alt = alt; img.classList.remove('swapping'); };
-    img.classList.add('swapping'); next.decode().then(put, put);
+    const put = () => { if (id !== swapId) return; fadeFrom(img); if (srcset) img.srcset = srcset; else img.removeAttribute('srcset'); img.src = src; img.alt = alt; };
+    next.decode().then(put, put);
   }
   const shot = (p, sw, view) => { const b = `assets/img/${p.id}_${sw}_${view}`, w = view === 'hero' ? [900, 1800] : [600, 1200]; return [`${b}.webp`, `${b}-s.webp ${w[0]}w, ${b}.webp ${w[1]}w`]; };
 
@@ -46,7 +83,7 @@
     const p = CE.byId['iphone-18-pro'], hero = $('.hero');
     const apply = first => {
       const x = p.options[0].values.find(o => o.id === $('input[name=hero-finish]:checked').value);
-      hero.style.setProperty('--stage', x.stage); $('#hero-finish').textContent = x.name; $('#hero-link').href = `product-${p.id}.html?v=${x.id}+256gb`;
+      tint(hero, x.stage); $('#hero-finish').textContent = x.name; $('#hero-link').href = `product-${p.id}.html?v=${x.id}+256gb`;
       if (!first) swap($('#hero-img'), ...shot(p, x.id, 'hero'), `Illustration of ${p.name} in ${x.name}`);
     };
     $$('input[name=hero-finish]').forEach(i => i.addEventListener('change', () => apply(false)));
@@ -68,7 +105,7 @@
       const u = new URLSearchParams(); if (c !== 'all') u.set('category', c); if (q.length) u.set('q', f.q.value.trim());
       try { history.replaceState(null, '', location.pathname + (u.size ? '?' + u : '')); } catch {}
     };
-    f.addEventListener('input', run); f.addEventListener('submit', e => e.preventDefault());
+    f.addEventListener('input', () => { run(); if (!calm.matches && grid.animate) grid.animate({ opacity: [.35, 1] }, { duration: 260, easing: 'ease' }); }); f.addEventListener('submit', e => e.preventDefault());
     $('#clear').addEventListener('click', () => { f.reset(); run(); f.q.focus(); }); run();
   }
 
@@ -78,20 +115,20 @@
     const wanted = (query.get('v') || '').replace(/ /g, '+');
     const start = CE.values(p, wanted) ? wanted : CE.first(p);
     start.split('+').forEach((id, i) => { const r = $(`input[name=o${i}][value="${id}"]`, f); if (r) r.checked = true; });
-    let view = 'pair', shown = '';
+    let view = 'pair', shown = '', timer;
     const v = () => p.options.map((o, i) => f['o' + i].value).join('+');
     const note = () => p.ask ? f.note.value.trim().slice(0, 40) : '';
     function draw() {
       const c = v(), out = CE.isOut(p, c), n = CE.price(p, c), i = p.options.findIndex(o => o.type === 'swatch'), sw = i < 0 ? 'default' : f['o' + i].value;
       $('#price').textContent = money(n); $('#stock').textContent = out ? 'Out of stock' : 'In stock'; $('#stock').classList.toggle('out', out);
-      add.disabled = out; add.textContent = out ? 'Out of stock' : 'Add to bag';
+      clearTimeout(timer); add.disabled = out; add.textContent = out ? 'Out of stock' : 'Add to bag';
       $('#wa').textContent = out ? 'Ask on WhatsApp' : 'Order on WhatsApp';
-      if (p.sample) { $('#cash').textContent = money(n * (1 - t.cashDiscount)); $('#monthly').textContent = money(Math.ceil(n / t.months)); }
+      if ($('#cash')) { $('#cash').textContent = money(n * (1 - t.cashDiscount)); $('#monthly').textContent = money(Math.ceil(n / t.months)); }
       p.options.forEach((o, k) => {
         const e = $(`#o${k}-name`); if (e) e.textContent = o.values.find(x => x.id === f['o' + k].value).name;
         $$(`input[name=o${k}]`, f).forEach(r => { const x = c.split('+'); x[k] = r.value; const no = CE.isOut(p, x.join('+')); r.parentElement.classList.toggle('none', no); const s = $('.sr', r.parentElement); if (s) s.textContent = no ? ', out of stock' : ''; });
       });
-      $('.stage').style.setProperty('--stage', CE.stage(p, c));
+      tint($('.stage'), CE.stage(p, c));
       const key = sw + view; if (key !== shown) { if (shown || sw !== img.dataset.sw) swap(img, ...shot(p, sw, view), `Illustration of ${p.name}${i < 0 ? '' : ' in ' + CE.values(p, c)[i].name}`); shown = key; }
       $$('.views img').forEach(x => { x.src = `assets/img/${p.id}_${sw}_${x.dataset.view}-s.webp`; });
       if (p.options.length) try { history.replaceState(null, '', location.pathname + '?v=' + c); } catch {}
@@ -105,10 +142,11 @@
       const before = bag.count(); if (!bag.add(p.id, v(), note())) return;
       const text = bag.count() > before ? 'Added to your bag.' : `Your bag already has ${CE.MAX}, the most per item.`;
       $('#added span').textContent = text; $('#added').hidden = false; say(text);
+      if (bag.count() > before) { add.textContent = 'Added'; clearTimeout(timer); timer = setTimeout(() => { add.textContent = 'Add to bag'; }, 1400); }
     });
     $('#wa').addEventListener('click', () => {
-      if (!noteOk()) return; const c = v(), l = { name: p.name, label: CE.label(p, c), note: note(), qty: 1, unit: CE.price(p, c), sample: p.sample };
-      whatsapp(CE.isOut(p, c) ? `Hello ${D.config.name}, when will ${p.name} (${l.label}) be back in stock?` : `Hello ${D.config.name}, I would like to order:\n${lineText(l)}`);
+      if (!noteOk()) return; const c = v(), l = { id: p.id, v: c, name: p.name, note: note(), qty: 1, unit: CE.price(p, c), sample: p.sample };
+      whatsapp(CE.isOut(p, c) ? `Hello ${D.config.name}, when will ${p.name}${c ? ` (${CE.label(p, c)})` : ''} be back in stock?` : [`Hello ${D.config.name}, I would like to order:`, '', itemText(l), '', sampleNote([l])].filter(x => x != null).join('\n').trim());
     });
     draw();
   }
@@ -118,7 +156,7 @@
     const sel = $$('.compare select'), small = matchMedia('(max-width:600px)');
     const span = () => $$('.row-name th').forEach(t => { t.colSpan = small.matches ? 2 : 3; }); span(); small.addEventListener('change', span);
     const draw = () => sel.forEach((s, i) => { $$(`[data-col="${i}"]`).forEach(c => { const src = $(`#cmp-${s.value} [data-row="${c.dataset.row}"]`); c.replaceChildren(...[...src.content.cloneNode(true).childNodes]); }); });
-    const w = (query.get('m') || '').split(',').filter(x => CE.byId[x]?.sample); w.slice(0, sel.length).forEach((x, i) => { sel[i].value = x; });
+    const w = (query.get('m') || '').split(',').filter(x => CE.byId[x]?.category === 'iphone'); w.slice(0, sel.length).forEach((x, i) => { sel[i].value = x; });
     sel.forEach(s => s.addEventListener('change', () => { draw(); say(`Showing ${sel.map(x => CE.byId[x.value].name).join(', ')}`); try { history.replaceState(null, '', location.pathname + '?m=' + sel.map(x => x.value).join(',')); } catch {} })); draw();
   }
 
@@ -147,54 +185,34 @@
 
   const summary = (lines, box) => box.replaceChildren(...lines.map(x => el('li', {}, el('span', {}, `${x.qty} x ${x.name}`, x.label || x.note ? el('small', { textContent: [x.label, x.note && `For ${x.note}`].filter(Boolean).join('. ') }) : null, x.sample ? tag() : null), el('span', { textContent: money(x.unit * x.qty) }))));
   const fee = pickup => { $('#get-label').textContent = pickup ? 'Store pickup' : 'Delivery'; $('#get-value').textContent = pickup ? 'No delivery fee' : 'To be confirmed'; $('#fee-note').hidden = pickup; };
-  const orderText = o => [`Hello ${D.config.name}, I would like to place this order (${o.id}):`, ...o.lines.map(lineText), `Total: ${money(o.total)}${o.customer.method === 'pickup' ? '' : ', delivery fee not included'}`, '', `Name: ${o.customer.first} ${o.customer.last}`, `Phone: ${o.customer.phone}`, `Email: ${o.customer.email}`, o.customer.method === 'pickup' ? 'Store pickup' : `Deliver to: ${o.customer.address}, ${o.customer.city}`, o.customer.notes ? `Notes: ${o.customer.notes}` : null].filter(x => x != null).join('\n');
 
   // Checkout
   if (page === 'checkout') {
-    const f = $('#checkout'), blocked = !bag.ready(); $('#blocked').hidden = !blocked; $('#checkout-body').hidden = blocked;
-    summary(snapshot(), $('#order-lines')); $('#order-total').textContent = money(bag.total());
-    const old = session.get(); if (old?.customer) for (const [k, val] of Object.entries(old.customer)) if (f.elements[k]) f.elements[k].value = val;
-    if (old?.status === 'declined' && query.get('pay') === 'declined') { $('#declined').hidden = false; $('#declined').focus(); }
-    const sync = () => { const pick = f.method.value === 'pickup'; fee(pick); $('#address-fields').hidden = pick; f.address.disabled = f.city.disabled = pick; $('#place').textContent = f.payment.value === 'card' ? 'Continue to demo payment' : 'Prepare WhatsApp order'; };
-    f.addEventListener('change', sync); sync();
+    const f = $('#checkout'), keys = ['name', 'phone', 'address', 'city', 'notes'], g = k => f.elements[k].value.trim();
+    const old = session.get() || {}; if (old.method) f.method.value = old.method; keys.forEach(k => { if (typeof old[k] === 'string') f.elements[k].value = old[k]; });
+    let opened = old.opened || '';
+    const order = () => ({ lines: snapshot(), total: bag.total(), customer: { method: f.method.value, ...Object.fromEntries(keys.map(k => [k, g(k)])) } });
+    const save = () => session.set({ method: f.method.value, opened, ...Object.fromEntries(keys.map(k => [k, f.elements[k].value])) });
+    // The note under "Did WhatsApp open?" shows only while the bag and the form still match the message that was opened.
+    const again = () => { const ready = bag.ready(), o = order(), text = ready ? orderText(o) : '', on = ready && text === opened; $('#again').hidden = !on; if (on) { $('#wa-text').value = text; $('#wa-again').href = D.config.whatsapp ? orderLink(o) : 'checkout.html'; } };
+    const sync = () => { const pick = f.method.value === 'pickup'; fee(pick); $('#address-fields').hidden = pick; f.address.disabled = f.city.disabled = pick; again(); };
+    const draw = () => { const blocked = !bag.ready(); $('#blocked').hidden = !blocked; $('#checkout-body').hidden = blocked; summary(snapshot(), $('#order-lines')); $('#order-total').textContent = money(bag.total()); sync(); };
+    f.addEventListener('input', () => { save(); sync(); }); draw();
+    addEventListener('pageshow', e => { if (e.persisted) draw(); }); addEventListener('storage', draw); addEventListener('bag', draw);
     const rules = {
-      first: v => v ? '' : 'Enter your first name.', last: v => v ? '' : 'Enter your last name.',
-      email: v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? '' : 'Enter an email address, for example name@example.com.',
+      name: v => v ? '' : 'Enter your name.',
       phone: v => /^(?:\+?94|0)\d{9}$/.test(v.replace(/[\s()-]/g, '')) ? '' : 'Enter a Sri Lankan number, for example 07X XXX XXXX.',
       address: v => v ? '' : 'Enter the delivery address.', city: v => v ? '' : 'Enter the city.',
     };
-    const check = k => { const i = f.elements[k]; const m = i.disabled ? '' : rules[k](i.value.trim()); i.toggleAttribute('aria-invalid', !!m); if (m) i.setAttribute('aria-invalid', 'true'); $(`#${k}-error`).textContent = m; return !m; };
+    const check = k => { const i = f.elements[k]; const m = i.disabled ? '' : rules[k](i.value.trim()); if (m) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); $(`#${k}-error`).textContent = m; return !m; };
     Object.keys(rules).forEach(k => f.elements[k].addEventListener('blur', () => { if (f.elements[k].value || f.elements[k].hasAttribute('aria-invalid')) check(k); }));
-    f.addEventListener('submit', async e => {
+    f.addEventListener('submit', e => {
       e.preventDefault(); const bad = Object.keys(rules).filter(k => !check(k)); if (bad.length) { f.elements[bad[0]].focus(); return; }
       if (!bag.ready()) { location.href = 'cart.html'; return; }
-      const g = k => f.elements[k].value.trim(), pick = f.method.value === 'pickup';
-      const o = { id: 'DEMO-' + (1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000), payment: f.payment.value, status: f.payment.value === 'card' ? 'pending' : 'prepared', lines: snapshot(), total: bag.total(),
-        customer: { first: g('first'), last: g('last'), email: g('email'), phone: g('phone'), method: f.method.value, address: pick ? '' : g('address'), city: pick ? '' : g('city'), notes: g('notes') } };
-      const fail = t => { $('#form-error').textContent = t; $('#form-error').hidden = false; };
-      if (!session.set(o)) return fail('This browser blocks page storage, so the demo cannot continue. Allow it and try again.');
-      if (o.payment === 'whatsapp') { location.href = 'confirmation.html'; return; }
-      try { await CE.payments.start(o); } catch { fail('The payment page did not open. Nothing was charged. Try again.'); }
+      const o = order(); opened = orderText(o); save(); again();
+      if (D.config.whatsapp) location.href = orderLink(o); else whatsapp(opened);
     });
-  }
-
-  if (page === 'payment-demo') {
-    const o = session.get(), ok = o?.payment === 'card' && ['pending', 'declined'].includes(o.status); $('#no-order').hidden = ok; $('#pay').hidden = !ok;
-    if (ok) {
-      $('#pay-id').textContent = o.id; $('#pay-total').textContent = money(o.total);
-      $('#approve').addEventListener('click', () => { session.set({ ...o, status: 'approved' }); bag.clear(); location.href = 'confirmation.html'; });
-      $('#decline').addEventListener('click', () => { session.set({ ...o, status: 'declined' }); location.href = 'checkout.html?pay=declined'; });
-    }
-  }
-
-  if (page === 'confirmation') {
-    const o = session.get(), ok = o && ['approved', 'prepared'].includes(o.status); $('#no-order').hidden = !!ok; $('#done').hidden = !ok;
-    if (ok) {
-      const card = o.payment === 'card'; $('#done h1').textContent = card ? `Thank you, ${o.customer.first}.` : 'Your order message is ready.';
-      $('#done-text').textContent = card ? 'The demo payment was approved. No money was taken and no order was sent to the shop.' : 'Nothing has been sent yet. The order starts when you send this message to the shop.';
-      $('#done-id').textContent = o.id; $('#done-how').textContent = o.customer.method === 'pickup' ? 'Store pickup' : `Delivery to ${o.customer.address}, ${o.customer.city}`; $('#done-pay').textContent = card ? 'Card (demo)' : 'To be agreed on WhatsApp';
-      summary(o.lines, $('#order-lines')); $('#order-total').textContent = money(o.total); fee(o.customer.method === 'pickup'); $('#wa-order').hidden = card;
-      if (!card) { $('#wa-text').value = orderText(o); $('#wa-send').addEventListener('click', () => whatsapp(orderText(o))); $('#wa-copy').addEventListener('click', e => copy($('#wa-text'), e.target)); $('#wa-empty').addEventListener('click', e => { bag.clear(); e.target.textContent = 'Bag is empty'; e.target.disabled = true; }); }
-    }
+    $('#wa-copy').addEventListener('click', e => { $('#again details').open = true; copy($('#wa-text'), e.target); });
+    $('#wa-empty').addEventListener('click', () => { opened = ''; save(); bag.clear(); say('Your bag is empty.'); });
   }
 })();

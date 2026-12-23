@@ -1,6 +1,6 @@
-# Card payment: what going live needs
+# Card payment: a later option
 
-Now: a labelled demo. It takes no money, has no card fields and contacts nobody. PayHere is our suggestion, not the client's decision. No account was made and no keys were used.
+**Not part of the website today.** Orders go to the shop as a WhatsApp message and the site has no card payment. These notes are kept for the day the client wants it. PayHere is our suggestion, not the client's decision. No account was made and no keys were used.
 
 Checked in PayHere's documentation (support.payhere.lk, Checkout API and Sandbox and Testing). Account documents, fees and approval steps were not on the pages we could read; ask PayHere.
 
@@ -15,4 +15,4 @@ A PayHere merchant account, a domain with HTTPS, and hosting that can run a smal
 5. **Show the result.** The return page gets no payment status, so it must ask our server.
 
 ## In this project
-`src/js/payments.js` has an inactive, untested `payhere` adapter. Set `payment` in `config.json` to `{ "active": "payhere", "orderApi": "https://..." }` once the server exists. Then also change the "Demo" wording in checkout and rework the confirmation page to read the order status from the server.
+An earlier preview had a demo payment page and an inactive, untested `payhere` adapter in `src/js/payments.js`. Both were removed and are still in the git history (commit `1bfca08`). The checkout and a page that shows the result have to be built again around the server.

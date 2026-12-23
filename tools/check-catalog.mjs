@@ -1,6 +1,6 @@
-// compares products.json with the shop's internal stock list (web-catalog-from-pos.csv beside this folder, never committed); every mismatch is printed
+// compares products.json with the imported accessory list it was typed from (web-catalog-from-pos.csv beside this folder, never committed). It checks typing only: the list is a sample, not CellExpress stock; every mismatch is printed
 import fs from 'node:fs';const R=import.meta.dirname+'/../';
-if(!fs.existsSync(R+'../web-catalog-from-pos.csv')){console.error('This check needs the internal stock list web-catalog-from-pos.csv in the folder above the website. It is not part of this repository.');process.exit(2)}
+if(!fs.existsSync(R+'../web-catalog-from-pos.csv')){console.error('This check needs the imported accessory list web-catalog-from-pos.csv in the folder above the website. It is not part of this repository.');process.exit(2)}
 const parse=l=>{const o=[];let c='',q=0;for(let i=0;i<l.length;i++){const h=l[i];if(h=='"'){if(q&&l[i+1]=='"'){c+='"';i++}else q=!q}else if(h==','&&!q){o.push(c);c=''}else c+=h}o.push(c);return o};
 const rows=fs.readFileSync(R+'../web-catalog-from-pos.csv','utf8').replace(/^\uFEFF/,'').trim().split(/\r?\n/).slice(1).map(parse);
 const P=JSON.parse(fs.readFileSync(R+'src/data/products.json')).products.filter(p=>!p.sample);const kept=new Set(rows.filter(r=>r[0]=='include').map(r=>r[2]));let bad=0,seen=new Set();const err=(...a)=>{bad++;console.log('MISMATCH',...a)};
