@@ -1,0 +1,6 @@
+// Crops the supplied logo files. No redraw, no recolour. node tools/logo.mjs
+import fs from 'node:fs';import {launch,ROOT} from './lib.mjs';const b=await launch(),p=await b.newPage(),out=ROOT+'/src/assets/brand/';fs.mkdirSync(out,{recursive:true});
+const cut=async(file,[x,y,w,h],W,pad,name,bg)=>{const d=await p.evaluate(async(src,x,y,w,h,W,pad,bg)=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');const s=W/(w+pad*2);c.width=W;c.height=Math.round((h+pad*2)*s);if(bg=='sq')c.height=W;const g=c.getContext('2d');g.imageSmoothingQuality='high';if(bg=='sq'){g.fillStyle='#fff';g.beginPath();g.roundRect(0,0,W,W,W*.2);g.fill()}g.drawImage(i,x,y,w,h,pad*s,(c.height-h*s)/2,w*s,h*s);return c.toDataURL('image/png')},'data:image/png;base64,'+fs.readFileSync(ROOT+'/../assets/logo/cellexpress-logo-'+file+'.png').toString('base64'),x,y,w,h,W,pad,bg);fs.writeFileSync(out+name,Buffer.from(d.split(',')[1],'base64'))};
+const full=[241,411,1022,599],mono=[494,411,515,340];
+await cut('black',full,720,0,'logo-black.png');await cut('white',full,720,0,'logo-white.png');await cut('black',mono,160,0,'mark-black.png');await cut('white',mono,160,0,'mark-white.png');await cut('black',mono,192,60,'favicon.png','sq');
+await b.close();console.log(fs.readdirSync(out).map(f=>f+' '+fs.statSync(out+f).size).join('\n'));

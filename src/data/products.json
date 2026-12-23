@@ -1,0 +1,631 @@
+{
+ "note": "The one product file. Prices are in Sri Lankan rupees. sample:true shows a Sample label. outOfStock lists choice ids, joined with + when a product has two choices. After a change run: node build.mjs",
+ "categories": [
+  { "id": "iphone", "name": "iPhone", "blurb": "Pick a finish, then the storage you need." },
+  { "id": "charging", "name": "Charging", "blurb": "Adapters, a cable and a power bank." },
+  { "id": "audio", "name": "Audio", "blurb": "Earbuds, wired earphones, a headset and a soundbar." },
+  { "id": "cases", "name": "Cases", "blurb": "Cases for iPhone and covers for iPad." },
+  { "id": "camera", "name": "Camera protection", "blurb": "Lens protection for iPhone." }
+ ],
+ "products": [
+  {
+   "id": "iphone-18-pro",
+   "name": "iPhone 18 Pro",
+   "brand": "Apple",
+   "category": "iphone",
+   "sample": true,
+   "line": "Three cameras, one solid body.",
+   "price": 450000,
+   "options": [
+    {
+     "name": "Finish",
+     "type": "swatch",
+     "values": [
+      { "id": "glacier", "name": "Glacier", "hex": "#a9c0d2", "stage": "#e1e9ee" },
+      { "id": "burgundy", "name": "Burgundy", "hex": "#4e1a27", "stage": "#ece1e2" },
+      { "id": "silver", "name": "Silver", "hex": "#d6d7d6", "stage": "#ebebeb" },
+      { "id": "black", "name": "Black", "hex": "#26272a", "stage": "#e6e6e7" }
+     ]
+    },
+    {
+     "name": "Storage",
+     "values": [
+      { "id": "256gb", "name": "256 GB", "add": 0 },
+      { "id": "512gb", "name": "512 GB", "add": 50000 },
+      { "id": "1tb", "name": "1 TB", "add": 100000 },
+      { "id": "2tb", "name": "2 TB", "add": 150000 }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "kind": "phone",
+    "cam": "pro",
+    "w": 7.19,
+    "h": 15,
+    "d": 0.875
+   },
+   "specs": {
+    "Display": "6.3-inch OLED, up to 120Hz",
+    "Chip": "A20 Pro",
+    "Rear camera": "48MP Pro Fusion system",
+    "Material": "Aluminium unibody",
+    "Depth": "8.75 mm",
+    "Weight": "211 g",
+    "Water resistance": "IP68"
+   },
+   "specSource": "https://www.apple.com/iphone-18-pro/specs/"
+  },
+  {
+   "id": "iphone-18-pro-max",
+   "name": "iPhone 18 Pro Max",
+   "brand": "Apple",
+   "category": "iphone",
+   "sample": true,
+   "line": "The Pro, with a 6.9-inch display.",
+   "price": 500000,
+   "options": [
+    {
+     "name": "Finish",
+     "type": "swatch",
+     "values": [
+      { "id": "burgundy", "name": "Burgundy", "hex": "#4e1a27", "stage": "#ece1e2" },
+      { "id": "glacier", "name": "Glacier", "hex": "#a9c0d2", "stage": "#e1e9ee" },
+      { "id": "silver", "name": "Silver", "hex": "#d6d7d6", "stage": "#ebebeb" },
+      { "id": "black", "name": "Black", "hex": "#26272a", "stage": "#e6e6e7" }
+     ]
+    },
+    {
+     "name": "Storage",
+     "values": [
+      { "id": "256gb", "name": "256 GB", "add": 0 },
+      { "id": "512gb", "name": "512 GB", "add": 50000 },
+      { "id": "1tb", "name": "1 TB", "add": 100000 },
+      { "id": "2tb", "name": "2 TB", "add": 150000 }
+     ]
+    }
+   ],
+   "outOfStock": [
+    "silver+2tb"
+   ],
+   "art": {
+    "kind": "phone",
+    "cam": "pro",
+    "w": 7.8,
+    "h": 16.34,
+    "d": 0.875
+   },
+   "specs": {
+    "Display": "6.9-inch OLED, up to 120Hz",
+    "Chip": "A20 Pro",
+    "Rear camera": "48MP Pro Fusion system",
+    "Material": "Aluminium unibody",
+    "Depth": "8.75 mm",
+    "Weight": "249 g",
+    "Water resistance": "IP68"
+   },
+   "specSource": "https://www.apple.com/iphone-18-pro/specs/"
+  },
+  {
+   "id": "iphone-duo",
+   "name": "iPhone Duo",
+   "brand": "Apple",
+   "category": "iphone",
+   "sample": true,
+   "line": "Opens to a 7.6-inch display.",
+   "price": 750000,
+   "options": [
+    {
+     "name": "Finish",
+     "type": "swatch",
+     "values": [
+      { "id": "night-sky", "name": "Night Sky", "hex": "#2b3242", "stage": "#e3e5ea" },
+      { "id": "star-white", "name": "Star White", "hex": "#e9e7e2", "stage": "#ebebe8" }
+     ]
+    },
+    {
+     "name": "Storage",
+     "values": [
+      { "id": "256gb", "name": "256 GB", "add": 0 },
+      { "id": "512gb", "name": "512 GB", "add": 50000 },
+      { "id": "1tb", "name": "1 TB", "add": 100000 },
+      { "id": "2tb", "name": "2 TB", "add": 150000 }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "kind": "duo"
+   },
+   "specs": {
+    "Display": "7.6-inch inner, 5.4-inch outer OLED, up to 120Hz",
+    "Chip": "A20 Pro",
+    "Rear camera": "48MP Dual Fusion system",
+    "Material": "Titanium foldable design",
+    "Depth": "5.2 mm open, 11.3 mm closed",
+    "Weight": "254 g",
+    "Water resistance": "IP68"
+   },
+   "specSource": "https://www.apple.com/iphone-duo/specs/"
+  },
+  {
+   "id": "iphone-air",
+   "name": "iPhone Air",
+   "brand": "Apple",
+   "category": "iphone",
+   "sample": true,
+   "line": "5.64 mm thin, in titanium.",
+   "price": 350000,
+   "options": [
+    {
+     "name": "Finish",
+     "type": "swatch",
+     "values": [
+      { "id": "sky-blue", "name": "Sky Blue", "hex": "#c9dbe6", "stage": "#e2ebf0" },
+      { "id": "light-gold", "name": "Light Gold", "hex": "#e9dcc0", "stage": "#f0ece2" },
+      { "id": "cloud-white", "name": "Cloud White", "hex": "#eeeeec", "stage": "#e9eaea" },
+      { "id": "space-black", "name": "Space Black", "hex": "#1f2022", "stage": "#e6e6e7" }
+     ]
+    },
+    {
+     "name": "Storage",
+     "values": [
+      { "id": "256gb", "name": "256 GB", "add": 0 },
+      { "id": "512gb", "name": "512 GB", "add": 50000 },
+      { "id": "1tb", "name": "1 TB", "add": 100000 }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "kind": "phone",
+    "cam": "bar",
+    "w": 7.47,
+    "h": 15.62,
+    "d": 0.564
+   },
+   "specs": {
+    "Display": "6.5-inch OLED, up to 120Hz",
+    "Chip": "A19 Pro",
+    "Rear camera": "48MP Fusion system",
+    "Material": "Titanium",
+    "Depth": "5.64 mm",
+    "Weight": "165 g",
+    "Water resistance": "IP68"
+   },
+   "specSource": "https://www.apple.com/iphone-air/specs/"
+  },
+  {
+   "id": "iphone-17",
+   "name": "iPhone 17",
+   "brand": "Apple",
+   "category": "iphone",
+   "sample": true,
+   "line": "Five finishes, two 48MP cameras.",
+   "price": 300000,
+   "options": [
+    {
+     "name": "Finish",
+     "type": "swatch",
+     "values": [
+      { "id": "lavender", "name": "Lavender", "hex": "#cfc0e2", "stage": "#ebe7f1" },
+      { "id": "sage", "name": "Sage", "hex": "#aebb96", "stage": "#e8ece3" },
+      { "id": "mist-blue", "name": "Mist Blue", "hex": "#9fb4d3", "stage": "#e2e8f0" },
+      { "id": "white", "name": "White", "hex": "#f0f0ee", "stage": "#e9eaea" },
+      { "id": "black", "name": "Black", "hex": "#303236", "stage": "#e6e6e7" }
+     ]
+    },
+    {
+     "name": "Storage",
+     "values": [
+      { "id": "256gb", "name": "256 GB", "add": 0 },
+      { "id": "512gb", "name": "512 GB", "add": 50000 }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "kind": "phone",
+    "cam": "dual",
+    "w": 7.15,
+    "h": 14.96,
+    "d": 0.795
+   },
+   "specs": {
+    "Display": "6.3-inch OLED, up to 120Hz",
+    "Chip": "A19",
+    "Rear camera": "48MP Dual Fusion system",
+    "Material": "Aluminium",
+    "Depth": "7.95 mm",
+    "Weight": "177 g",
+    "Water resistance": "IP68"
+   },
+   "specSource": "https://www.apple.com/iphone-17/specs/"
+  },
+  {
+   "id": "iphone-17e",
+   "name": "iPhone 17e",
+   "brand": "Apple",
+   "category": "iphone",
+   "sample": true,
+   "line": "The simple one, with an A19 chip.",
+   "price": 250000,
+   "options": [
+    {
+     "name": "Finish",
+     "type": "swatch",
+     "values": [
+      { "id": "soft-pink", "name": "Soft Pink", "hex": "#f0cfd2", "stage": "#f4e9ea" },
+      { "id": "white", "name": "White", "hex": "#f0f0ee", "stage": "#e9eaea" },
+      { "id": "black", "name": "Black", "hex": "#303236", "stage": "#e6e6e7" }
+     ]
+    },
+    {
+     "name": "Storage",
+     "values": [
+      { "id": "256gb", "name": "256 GB", "add": 0 },
+      { "id": "512gb", "name": "512 GB", "add": 50000 }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "kind": "phone",
+    "cam": "single",
+    "w": 7.15,
+    "h": 14.67,
+    "d": 0.78
+   },
+   "specs": {
+    "Display": "6.1-inch OLED",
+    "Chip": "A19",
+    "Rear camera": "48MP Fusion system",
+    "Material": "Aluminium",
+    "Depth": "7.80 mm",
+    "Weight": "169 g",
+    "Water resistance": "IP68"
+   },
+   "specSource": "https://www.apple.com/iphone-17e/specs/"
+  },
+  {
+   "id": "anker-power-adapter-20w",
+   "name": "Anker Power Adapter 20W",
+   "brand": "Anker",
+   "category": "charging",
+   "line": "20W power adapter, in black or white.",
+   "price": 4500,
+   "options": [
+    {
+     "name": "Colour",
+     "type": "swatch",
+     "values": [
+      { "id": "black", "name": "Black", "hex": "#232426", "stage": "#e6e6e7" },
+      { "id": "white", "name": "White", "hex": "#f1f1ef", "stage": "#e4e5e5" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#d9d9d7",
+    "stage": "#ececec",
+    "kind": "adapter"
+   },
+   "featured": true
+  },
+  {
+   "id": "ugreen-power-adapter-20w",
+   "name": "Ugreen Power Adapter 20W",
+   "brand": "Ugreen",
+   "category": "charging",
+   "line": "20W power adapter in white.",
+   "price": 6500,
+   "options": [
+    {
+     "name": "Colour",
+     "type": "swatch",
+     "values": [
+      { "id": "white", "name": "White", "hex": "#f1f1ef", "stage": "#e4e5e5" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#f1f1ef",
+    "stage": "#ececec",
+    "kind": "adapter",
+    "style": "round"
+   }
+  },
+  {
+   "id": "ugreen-power-adapter-n-series-20w",
+   "name": "Ugreen Power Adapter N Series 20W",
+   "brand": "Ugreen",
+   "category": "charging",
+   "line": "20W power adapter from the N Series.",
+   "price": 6000,
+   "options": [],
+   "outOfStock": [],
+   "art": {
+    "tone": "#c9cbcc",
+    "stage": "#ececec",
+    "kind": "adapter",
+    "style": "tall"
+   }
+  },
+  {
+   "id": "apple-5w-power-adapter-3-pin",
+   "name": "Apple 5W Power Adapter 3-Pin",
+   "brand": "Apple",
+   "category": "charging",
+   "line": "5W power adapter with a 3-pin plug.",
+   "price": 3000,
+   "options": [
+    {
+     "name": "Type",
+     "values": [
+      { "id": "original", "name": "Original" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#f4f4f2",
+    "stage": "#ececec",
+    "kind": "adapter",
+    "style": "usba"
+   }
+  },
+  {
+   "id": "usb-c-c-cable-60w",
+   "name": "USB C-C Cable 60W",
+   "brand": "Apple",
+   "category": "charging",
+   "line": "USB-C to USB-C cable, 60W.",
+   "price": 5000,
+   "options": [
+    {
+     "name": "Type",
+     "values": [
+      { "id": "original", "name": "Original" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#f4f4f2",
+    "stage": "#ececec",
+    "kind": "cable"
+   }
+  },
+  {
+   "id": "wiwu-power-bank-10000mah",
+   "name": "Wiwu Power Bank 10000mAh",
+   "brand": "Wiwu",
+   "category": "charging",
+   "line": "10000mAh power bank.",
+   "price": 6500,
+   "options": [],
+   "outOfStock": [],
+   "art": {
+    "tone": "#3a3c40",
+    "stage": "#ececec",
+    "kind": "powerbank"
+   },
+   "featured": true
+  },
+  {
+   "id": "anker-soundcore-r50i-nc",
+   "name": "Anker Soundcore R50i NC",
+   "brand": "Anker",
+   "category": "audio",
+   "line": "Soundcore earbuds, in black or white.",
+   "price": 8000,
+   "options": [
+    {
+     "name": "Colour",
+     "type": "swatch",
+     "values": [
+      { "id": "black", "name": "Black", "hex": "#232426", "stage": "#e6e6e7" },
+      { "id": "white", "name": "White", "hex": "#f1f1ef", "stage": "#e4e5e5" }
+     ]
+    }
+   ],
+   "outOfStock": [
+    "white"
+   ],
+   "art": {
+    "tone": "#d9d9d7",
+    "stage": "#ececec",
+    "kind": "buds"
+   },
+   "featured": true
+  },
+  {
+   "id": "aspor-earbuds-a620-anc",
+   "name": "Aspor Earbuds A620 ANC",
+   "brand": "Aspor",
+   "category": "audio",
+   "line": "A620 ANC earbuds.",
+   "price": 4500,
+   "options": [],
+   "outOfStock": [],
+   "art": {
+    "tone": "#c4c6c8",
+    "stage": "#ececec",
+    "kind": "buds",
+    "style": "tall"
+   }
+  },
+  {
+   "id": "apple-3-5mm-earpods",
+   "name": "Apple 3.5mm EarPods",
+   "brand": "Apple",
+   "category": "audio",
+   "line": "Wired earphones with a 3.5mm plug.",
+   "price": 2500,
+   "options": [
+    {
+     "name": "Type",
+     "values": [
+      { "id": "original", "name": "Original" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#f4f4f2",
+    "stage": "#ececec",
+    "kind": "wired",
+    "plug": "jack"
+   }
+  },
+  {
+   "id": "apple-lightning-earpods",
+   "name": "Apple Lightning EarPods",
+   "brand": "Apple",
+   "category": "audio",
+   "line": "Wired earphones with a Lightning plug.",
+   "price": 3500,
+   "options": [
+    {
+     "name": "Type",
+     "values": [
+      { "id": "original", "name": "Original" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#f4f4f2",
+    "stage": "#ececec",
+    "kind": "wired",
+    "plug": "flat"
+   }
+  },
+  {
+   "id": "lenovo-wired-stereo-headset",
+   "name": "Lenovo Wired Stereo Headset",
+   "brand": "Lenovo",
+   "category": "audio",
+   "line": "Wired stereo headset.",
+   "price": 1650,
+   "options": [],
+   "outOfStock": [],
+   "art": {
+    "tone": "#2a2b2e",
+    "stage": "#ececec",
+    "kind": "headset"
+   }
+  },
+  {
+   "id": "lenovo-think-plus-soundbar",
+   "name": "Lenovo Think Plus Soundbar",
+   "brand": "Lenovo",
+   "category": "audio",
+   "line": "Think Plus soundbar.",
+   "price": 9000,
+   "options": [],
+   "outOfStock": [],
+   "art": {
+    "tone": "#2a2b2e",
+    "stage": "#ececec",
+    "kind": "soundbar"
+   },
+   "featured": true
+  },
+  {
+   "id": "fashion-case-carbon-fiber",
+   "name": "Fashion Case Carbon Fiber",
+   "brand": "",
+   "category": "cases",
+   "line": "Case for seven iPhone models.",
+   "price": 2000,
+   "options": [
+    {
+     "name": "iPhone model",
+     "values": [
+      { "id": "iphone-15", "name": "iPhone 15" },
+      { "id": "iphone-15-pro", "name": "iPhone 15 Pro" },
+      { "id": "iphone-16", "name": "iPhone 16" },
+      { "id": "iphone-16-pro", "name": "iPhone 16 Pro" },
+      { "id": "iphone-16-pro-max", "name": "iPhone 16 Pro Max" },
+      { "id": "iphone-17", "name": "iPhone 17" },
+      { "id": "iphone-17-pro", "name": "iPhone 17 Pro" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#2a2b2d",
+    "stage": "#ececec",
+    "kind": "case",
+    "carbon": true
+   },
+   "featured": true
+  },
+  {
+   "id": "just-fun-case",
+   "name": "Just Fun Case",
+   "brand": "",
+   "category": "cases",
+   "line": "Case for iPhone 17 Pro.",
+   "price": 2500,
+   "options": [
+    {
+     "name": "iPhone model",
+     "values": [
+      { "id": "iphone-17-pro", "name": "iPhone 17 Pro" }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#b9b8b4",
+    "stage": "#ececec",
+    "kind": "case"
+   }
+  },
+  {
+   "id": "wiwu-ipad-cover",
+   "name": "Wiwu iPad Cover",
+   "brand": "Wiwu",
+   "category": "cases",
+   "line": "iPad cover in five fits.",
+   "price": 3500,
+   "options": [
+    {
+     "name": "Fits",
+     "values": [
+      { "id": "ipad-10-2-10-5", "name": "iPad 10.2/10.5\"", "price": 4500 },
+      { "id": "ipad-10-9-2022", "name": "iPad 10.9\" 2022", "price": 3500 },
+      { "id": "ipad-air-10-9-11-2024", "name": "iPad Air 10.9/11\" 2024", "price": 5500 },
+      { "id": "ipad-pro-11-2024", "name": "iPad Pro 11\" 2024", "price": 3500 },
+      { "id": "ipad-air-12-9", "name": "iPad Air 12.9\"", "price": 3500 }
+     ]
+    }
+   ],
+   "outOfStock": [],
+   "art": {
+    "tone": "#4a4c50",
+    "stage": "#ececec",
+    "kind": "folio"
+   }
+  },
+  {
+   "id": "mossily-camera-lens",
+   "name": "Mossily Camera Lens",
+   "brand": "Mossily",
+   "category": "camera",
+   "line": "Fits iPhone 11 to 18 Pro Max. Colours vary by model.",
+   "price": 2500,
+   "options": [],
+   "outOfStock": [],
+   "art": {
+    "tone": "#8f9296",
+    "stage": "#ececec",
+    "kind": "lenses"
+   },
+   "ask": "Your iPhone model"
+  }
+ ]
+}

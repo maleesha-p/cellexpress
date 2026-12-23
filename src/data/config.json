@@ -1,0 +1,15 @@
+{
+  "note": "Shop settings. null means the client has not supplied it yet, and the site shows a marked placeholder. After a change run: node build.mjs",
+  "name": "CellExpress",
+  "tagline": "Everything for you",
+  "preview": true,
+  "siteUrl": null,
+  "whatsapp": null,
+  "phone": null,
+  "email": null,
+  "address": null,
+  "hours": null,
+  "mapUrl": null,
+  "sampleTerms": { "cashDiscount": 0.02, "months": 12 },
+  "payment": { "active": "demo", "orderApi": null }
+}

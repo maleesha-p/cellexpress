@@ -1,0 +1,3 @@
+// contact sheet: node tools/sheet.mjs dir out.png filter cols
+import fs from 'node:fs';import {launch} from './lib.mjs';const [,,dir,out,filter='',cols='4']=process.argv;const b=await launch();const p=await b.newPage();await p.setViewport({width:1600,height:900});
+const f=fs.readdirSync(dir).filter(x=>x.endsWith('.webp')&&new RegExp(filter).test(x));await p.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},1fr);gap:6px;background:#fff;font:12px sans-serif">`+f.map(x=>`<div style="background:#e4e8e7"><img style="width:100%;display:block" src="data:image/webp;base64,${fs.readFileSync(dir+'/'+x).toString('base64')}">${x}</div>`).join(''));await p.screenshot({path:out,fullPage:true});await b.close();
