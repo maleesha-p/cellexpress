@@ -235,6 +235,45 @@
   const amountOf = t => { const m = /^(?:rs\.?|lkr)?\s*(\d[\d,\s]*)(?:\.\d{1,2})?(?:\/[=-])?$/i.exec(t.trim()); return m ? +m[1].replace(/\D/g, '') : 0; };
   const wrongAmount = t => { const n = amountOf(t); return !t.trim() ? 'Enter your budget in rupees.' : !n ? 'Enter an amount in rupees with numbers only, for example 120,000.' : n > 99999999 ? 'This amount is too large. Check the number of zeros.' : ''; };
 
+  // Puts the thousand commas in while an amount is typed. Only commas and spaces between the digits change, never a digit.
+  // Text that is not an amount stays as typed, so it still gets its message.
+  const AMOUNT = /^(\s*(?:rs\.?|lkr)?\s*)(\d[\d,\s]*)((?:\.\d*)?(?:\/[=-]?)?\s*)$/i, digitsOf = t => t.replace(/\D/g, '');
+  const commas = input => {
+    let was = input.value;
+    const keep = e => { if (!e.isComposing) was = input.value; };
+    const tidy = e => {
+      if (e.isComposing) return; // a phone keyboard is still building the text; compositionend follows
+      const type = e.inputType || '';
+      let v = input.value, at = input.selectionStart;
+      // The first digits of "1,250,000" were deleted: the comma left in front goes too
+      if (/^delete/.test(type) && AMOUNT.test(was)) v = v.replace(/^(\s*(?:rs\.?|lkr)?\s*),+(?=\d)/i, '$1');
+      let m = AMOUNT.exec(v);
+      if (!m) return;
+      // Backspace or Delete took only a comma: take the digit next to it, or the comma would come straight back
+      if (was[at] === ',' && was.slice(0, at) + was.slice(at + 1) === v && !/^(?:history|deleteByCut)/.test(type)) {
+        const i = /Forward$/.test(type) ? at : at - 1;
+        if (/\d/.test(v[i])) { v = v.slice(0, i) + v.slice(i + 1); at = i; }
+      }
+      // A pasted "Rs 120,000" or "120000.00" becomes the plain amount it means
+      if (/^insertFrom(?:Paste|Drop)/.test(type) && !wrongAmount(v)) {
+        const after = digitsOf(m[2].slice(Math.max(0, at - m[1].length))).length;
+        v = String(amountOf(v)); at = Math.max(0, v.length - after);
+      }
+      m = AMOUNT.exec(v);
+      if (m) {
+        const [, head, body, tail] = m, next = digitsOf(body).replace(/\B(?=(?:\d{3})+$)/g, ',');
+        // The cursor stays after the same digit
+        if (at > head.length + body.length) at += next.length - body.length;
+        else if (at > head.length) { let left = digitsOf(v.slice(head.length, at)).length, i = 0; for (; left; i++) if (next[i] !== ',') left--; at = head.length + i; }
+        v = head + next + tail;
+      }
+      if (v !== input.value) { input.value = v; input.setSelectionRange(at, at); }
+      was = v;
+    };
+    input.addEventListener('compositionstart', keep); input.addEventListener('beforeinput', keep);
+    input.addEventListener('input', tidy); input.addEventListener('compositionend', tidy);
+  };
+
   // Shop by budget: a phone at or under the amount, covers that fit it, accessories, one running total.
   // The amount stays in this browser. From the home page it travels after the # in the address, which is never sent to a server.
   if (page === 'budget') {
@@ -272,7 +311,8 @@
       if (n !== s.amount || $('#result').hidden) use(n); else { error(''); input.value = n0(n); } return true;
     };
     f.addEventListener('submit', e => { e.preventDefault(); if (submit()) say($('#phone-count').textContent); else input.focus(); });
-    input.addEventListener('change', () => { if (input.value.trim()) submit(); });
+    // Not "change": a browser can skip it when the commas were put in here
+    commas(input); input.addEventListener('blur', () => { if (input.value.trim()) submit(); });
     slide.addEventListener('input', () => use(+slide.value));
     $$('[data-amount]', f).forEach(b => b.addEventListener('click', () => { use(+b.dataset.amount); say($('#phone-count').textContent); }));
 
@@ -377,6 +417,7 @@
   }
 
   // Home: the amount goes to the budget page after the #
+  if (page === 'home') commas($('#amount-home'));
   if (page === 'home') $('#budget-home').addEventListener('submit', e => {
     e.preventDefault(); const bad = wrongAmount($('#amount-home').value);
     $('#home-error').textContent = bad; $('#home-error').hidden = !bad; $('#amount-home').setAttribute('aria-invalid', !!bad);

@@ -1,4 +1,4 @@
-// node tools/test-budget.mjs <amounts|fit|order>  the budget page, with real clicks and keys over file://
+// node tools/test-budget.mjs <amounts|typing|fit|order>  the budget page, with real clicks and keys over file://
 // fit compares the covers shown for every phone with the shop's own list. WhatsApp links are caught here. Nothing is sent.
 import {pathToFileURL} from 'node:url';import {launch,ROOT} from './lib.mjs';import {csv,names,need} from './stock.mjs';
 const part=process.argv[2],base=pathToFileURL(ROOT+'/site/').href,b=await launch();let n=0,fails=0;const errs=[],sent=[];
@@ -38,6 +38,46 @@ if(part==='amounts'){
  await p.focus('#slide');await p.keyboard.press('ArrowLeft');is('slider by key',[await t('#set-budget'),await p.$eval('#amount',e=>e.value),await p.$eval('#slide',e=>e.getAttribute('aria-valuetext'))],['Rs 370,000','370,000','Rs 370,000']);
  // Home page
  await fresh();await p.goto(base+'index.html');await p.focus('#amount-home');await p.keyboard.press('Enter');is('home: empty amount',await t('#home-error'),'Enter your budget in rupees.');await p.keyboard.type('Rs 85,000');const w=p.waitForNavigation();await p.keyboard.press('Enter');await w;is('home opens the page filled in',[await p.$eval('#amount',e=>e.value),(await list()).length,p.url().includes('85000')],['85,000',all.filter(x=>x.price<=85000).length,false]);
+}
+
+// Commas while typing, in both fields. "|" is the cursor. A paste is given to the page as a browser gives it: the text, then its input event
+if(part==='typing'){
+ const c=await p.createCDPSession();
+ for(const [file,sel] of [['budget.html','#amount'],['index.html','#amount-home']]){
+  await fresh();await p.goto(base+file);await p.focus(sel);
+  const see=()=>p.$eval(sel,e=>e.selectionStart===e.selectionEnd?e.value.slice(0,e.selectionStart)+'|'+e.value.slice(e.selectionStart):e.value+' selected');
+  const put=s=>p.$eval(sel,(e,s)=>{const [a,b='',d]=s.split('|');e.value=s.replaceAll('|','');e.focus();e.setSelectionRange(a.length,d==null?a.length:a.length+b.length)},s);
+  // One input as a phone sends it: no key name, only the input events
+  const send=(text,type,from,to)=>p.$eval(sel,(e,text,type,from,to)=>{const o={inputType:type,data:text||null,bubbles:true};e.dispatchEvent(new KeyboardEvent('keydown',{key:'Unidentified',keyCode:229,bubbles:true}));e.dispatchEvent(new InputEvent('beforeinput',o));e.setRangeText(text,from??e.selectionStart,to??e.selectionEnd,'end');e.dispatchEvent(new InputEvent('input',o))},text,type,from,to);
+  const ok=(name,got,want)=>is(sel+' '+name,got,want),press=k=>p.keyboard.press(k);
+  ok('inputmode',await p.$eval(sel,e=>e.inputMode),'numeric');
+  await put('|');const grow=[];for(let i=0;i<8;i++){await press('9');grow.push(await see())}ok('every digit',grow,['9|','99|','999|','9,999|','99,999|','999,999|','9,999,999|','99,999,999|']);
+  const down=[];for(let i=0;i<8;i++){await press('Backspace');down.push(await see())}ok('every backspace',down,['9,999,999|','999,999|','99,999|','9,999|','999|','99|','9|','|']);
+  for(const [from,key,want] of [['120|,000','5','1,205|,000'],['1|20,000','9','1,9|20,000'],['|120,000','3','3|,120,000'],['120,|000','Backspace','12|,000'],['120|,000','Backspace','12|,000'],['120|,000','Delete','12,0|00'],['120,|000','Delete','12,0|00'],['1,|250,000','Backspace','|250,000'],['1|,250,000','Delete','1|50,000'],['|1,250,000','Delete','|250,000'],['1,250,|000','Backspace','125|,000'],['|100,000','Delete','|00,000'],['|00,000','2','2|00,000'],['1|20,0|00','Backspace','1|00'],['1|20,0|00','7','1,7|00'],['120|,|000','Backspace','12|,000'],['120,000|',',','120,000|'],['120,000|',' ','120,000|'],['120,000|','.','120,000.|'],['120,000.0|','0','120,000.00|'],['120,000.0|0','Backspace','120,000.|0'],['|1|,250,000','Backspace','|250,000'],['Rs 1|,250,000','Backspace','Rs |250,000']]){await put(from);await press(key);ok(from+' '+key,await see(),want)}
+  await put('1,250|,000');const back=[];for(let i=0;i<5;i++){await press('Backspace');back.push(await see())}ok('backspace never sticks',back,['125|,000','12|,000','1|,000','|000','|000']);
+  await put('|1,250,000');const del=[];for(let i=0;i<8;i++){await press('Delete');del.push((await see()).replace(/\D/g,''))}ok('delete never sticks',del,['250000','50000','0000','000','00','0','','']);
+  // Paste, and a keyboard that sends the whole text at once. The number is what the text must still mean
+  for(const [text,want,amount] of [['Rs 120,000','120,000|',120000],['120 000','120,000|',120000],['120000.00','120,000|',120000],['120000','120,000|',120000],['Rs. 1,250,000/=','1,250,000|',1250000],['LKR 1250000','1,250,000|',1250000],['120\u00a0000','120,000|',120000],['1,20,000','120,000|',120000],['99999999','99,999,999|',99999999],['999999999','999,999,999|'],['abc','abc|'],['120000 rupees','120000 rupees|'],['120.000','120.000|'],['-5000','-5000|'],['1.2.3','1.2.3|']]){
+   await put('|');await send(text,'insertFromPaste');ok('paste '+JSON.stringify(text),await see(),want);await put('|');await c.send('Input.insertText',{text});const v=await p.$eval(sel,e=>e.value);if(amount)ok('sent whole '+text,[+v.replace(/^(Rs\.?|LKR) /,'').replace(/\.\d+|\/=/g,'').replace(/,/g,''),/^(Rs\.? |LKR )?\d{1,3}(,\d{3})+(\.00|\/=)?$/.test(v)],[amount,true]);else ok('sent whole '+text,v,want.replace('|',''))}
+  await put('|120,000|');await send('85000','insertFromPaste');ok('paste over a selection',await see(),'85,000|');await put('1|,000');await send('25','insertFromPaste');ok('paste in the middle',await see(),'125|,000');await put('|');await send('Rs 85,000','insertFromDrop');ok('drop',await see(),'85,000|');
+  await put('|');await p.keyboard.type('12000a');ok('a letter stays',await see(),'12000a|'.replace('12000','12,000'));await put('|');await p.keyboard.type('Rs 120000.00');ok('typed with Rs and cents',await see(),'Rs 120,000.00|');
+  // Phone keyboards that build the text first: nothing is touched in the middle, commas come when the text is done, no digit twice
+  await put('|');for(const s of ['1','12','120','1200','12000','120000'])await c.send('Input.imeSetComposition',{text:s,selectionStart:s.length,selectionEnd:s.length});ok('composing',await see(),'120000|');await c.send('Input.insertText',{text:'120000'});ok('composed',await see(),'120,000|');
+  await put('120|,000');await c.send('Input.imeSetComposition',{text:'5',selectionStart:1,selectionEnd:1});await c.send('Input.insertText',{text:'5'});ok('composed in the middle',await see(),'1,205|,000');
+  await put('120,|000');await send('','deleteContentBackward',3,4);ok('phone backspace on a comma',await see(),'12|,000');await put('|');for(const d of '120000')await send(d,'insertText');ok('phone digits',await see(),'120,000|');
+  // 600 keys in a fixed random order against a plain list of digits
+  let seed=7,digits='',cur=0;const rnd=k=>(seed=(seed*48271)%2147483647)%k,wrong=[];await put('|');for(let i=0;i<600&&!wrong.length;i++){const r=rnd(10);let key;if(r<5&&digits.length<9){key=String(rnd(10));digits=digits.slice(0,cur)+key+digits.slice(cur);cur++}else if(r<7){key='Backspace';if(cur){digits=digits.slice(0,cur-1)+digits.slice(cur);cur--}}else if(r<8){key='Delete';digits=digits.slice(0,cur)+digits.slice(cur+1)}else key=r===8?'ArrowRight':'ArrowLeft';await press(key);const [l,q]=(await see()).split('|'),n=l.replace(/,/g,'').length;if(key.startsWith('Arrow'))cur=n;const want=digits.replace(/\B(?=(\d{3})+$)/g,',');if(l+q!==want||n!==cur)wrong.push([i,key,l+'|'+q,want,cur])}ok('600 random keys',wrong,[]);
+  // The largest amount is not cut off and the field does not move
+  for(const w of [320,359,360,374,375,390,1280]){await p.setViewport({width:w,height:800});await put('|');const box=()=>p.$eval(sel,e=>[e.closest('.amount'),e].flatMap(x=>{const r=x.getBoundingClientRect();return [r.width,r.height].map(Math.round)})),a=await box();await p.keyboard.type('99999999');ok('fits at '+w,[await see(),await p.$eval(sel,e=>e.scrollWidth<=e.clientWidth),await box()],['99,999,999|',true,a])}await p.setViewport({width:1280,height:900});
+ }
+ // Results and saved data
+ await fresh();await at();await type('abc');is('abc gets the message',(await t('#amount-error')).includes('numbers only'),true);
+ await type('120000');is('typed amount',[await p.$eval('#amount',e=>e.value),(await list()).length,await p.evaluate(()=>JSON.parse(sessionStorage.getItem('cellexpress-budget')).amount)],['120,000',all.filter(x=>x.price<=120000).length,120000]);
+ await p.$eval('#amount',e=>{e.focus();e.select()});await p.keyboard.type('85000');await p.keyboard.press('Tab');is('leaving the field updates the results',[await t('#set-budget'),(await list()).length],['Rs 85,000',all.filter(x=>x.price<=85000).length]);
+ await p.reload();is('kept after a reload',await p.$eval('#amount',e=>e.value),'85,000');await p.click('.quick button:nth-child(2)');await p.focus('#amount');await p.keyboard.press('End');await p.keyboard.press('Backspace');is('edit after a quick amount',await p.$eval('#amount',e=>e.value),'8,500');
+ await p.focus('#slide');await p.keyboard.press('ArrowRight');is('slider writes commas',/^\d{1,3}(,\d{3})+$/.test(await p.$eval('#amount',e=>e.value)),true);await at(1250000);is('from the address',await p.$eval('#amount',e=>e.value),'1,250,000');
+ await type('999999999');is('too large',[(await t('#amount-error')).includes('too large'),await p.$eval('#amount',e=>e.value)],[true,'999,999,999']);
+ await fresh();await p.goto(base+'index.html');await p.focus('#amount-home');await p.keyboard.type('120000');const w=p.waitForNavigation();await p.keyboard.press('Enter');await w;is('home to budget',[await p.$eval('#amount',e=>e.value),await t('#set-budget')],['120,000','Rs 120,000']);
 }
 
 if(part==='fit'){need();

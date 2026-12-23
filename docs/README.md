@@ -39,7 +39,7 @@ From `website`, with Node and Chrome installed:
 - `node tools/test-pages.mjs 390` (any width, and a height such as `844 390`) checks every page
 - `node tools/test-motion.mjs` checks motion, print, reduced motion and the page without scripts
 - `node tools/test-shop.mjs browse` (also cart, checkout) clicks through the shop
-- `node tools/test-budget.mjs amounts` (also `fit`, `order`) checks the budget page. `fit` compares the covers for every phone with the shop's list and needs the private lists
+- `node tools/test-budget.mjs amounts` (also `typing`, `fit`, `order`) checks the budget page. `fit` compares the covers for every phone with the shop's list and needs the private lists
 - `node tools/shots.mjs <folder> <filter> full` takes screenshots
 
 The page, shop and screenshot tools need `npm install` in `tools` first.
