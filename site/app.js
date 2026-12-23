@@ -328,7 +328,7 @@
         const img = el('img', { src: CE.image(x.p, x.v), alt: '', width: 600, height: 600, loading: 'lazy', decoding: 'async' }), pic = el('span', { className: 'thumb' }, img); pic.style.setProperty('--stage', CE.stage(x.p, x.v));
         return el('label', { className: 'pick' }, r, pic, el('span', { className: 'pick-text' }, el('strong', { textContent: x.p.name }), el('span', { className: 'tag', textContent: x.condition }), el('span', { className: 'soft', textContent: CE.label(x.p, x.v, 'Condition') }), el('span', { className: 'pick-price', textContent: CE.priceText(x.p, x.v) })));
       }));
-      $('#phones-more').hidden = list.length <= limit; $('#phones-more').textContent = `Show more phones (${list.length - limit})`;
+      $('#phones-more').hidden = list.length <= limit; $('#phones-more').textContent = `Show more devices (${list.length - limit})`;
       $('#use-low').hidden = list.length > 0; $('#use-low').textContent = `Use ${money(low.price)}`; $('#use-low').dataset.amount = low.price;
       $('#any').hidden = list.length > 0 || !s.condition || !phones.some(x => x.price <= s.amount);
     }
