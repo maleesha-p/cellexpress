@@ -20,4 +20,6 @@ desktop.ini
 
 # internal shop data, never commit
 web-catalog-from-pos.csv
+cellexpress-pos-*.csv
+cellexpress-names.json
 profile.md

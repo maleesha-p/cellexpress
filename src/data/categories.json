@@ -1,0 +1,11 @@
+[
+ { "id": "iphone", "name": "iPhone", "blurb": "Pick a colour, then the storage you need. Each phone is marked Used or Brand New." },
+ { "id": "cases", "name": "Cases and straps", "blurb": "Choose your iPhone to see the cases that fit it." },
+ { "id": "camera", "name": "Camera protection", "blurb": "Choose your iPhone to see the lens guards that fit it." },
+ { "id": "charging", "name": "Charging", "blurb": "Plugs, a wireless charger and a power socket." },
+ { "id": "cables", "name": "Cables", "blurb": "USB-C, Lightning and Micro USB." },
+ { "id": "power", "name": "Power banks", "blurb": "10,000 and 20,000 mAh." },
+ { "id": "audio", "name": "Audio", "blurb": "Earbuds, earphones, headsets and a speaker." },
+ { "id": "storage", "name": "Storage", "blurb": "Memory cards and USB drives." },
+ { "id": "car", "name": "Car", "blurb": "Chargers for the car." }
+]

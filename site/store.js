@@ -1,27 +1,40 @@
-// Catalogue, prices, stock and the bag. Used by the pages and by build.mjs.
+// Catalogue and bag. Used by the pages and by build.mjs, so prices, stock and the KOKO figure are worked out in one place.
 (() => {
   const D = globalThis.CE_DATA, KEY = 'cellexpress-bag', MAX = 10;
   const byId = Object.fromEntries(D.products.map(p => [p.id, p]));
-  const money = n => 'Rs ' + Math.round(n).toLocaleString('en-US');
+  const money = n => 'Rs ' + n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // A choice is the option ids joined with "+", for example "glacier+256gb".
-  const values = (p, v) => {
-    const ids = v ? v.split('+') : [];
-    if (ids.length !== p.options.length) return null;
-    const r = p.options.map((o, i) => o.values.find(x => x.id === ids[i]));
-    return r.every(Boolean) ? r : null;
+  // A choice is the ids of its options joined with "+". Only choices listed in p.variants are sold.
+  const choices = p => Object.keys(p.variants);
+  const has = (p, v) => Object.hasOwn(p.variants, v);
+  const values = (p, v) => has(p, v) ? v.split('+').filter(Boolean).map((id, i) => p.options[i].values.find(x => x.id === id)) : null;
+  const price = (p, v) => p.variants[v].price;
+  const isFrom = (p, v) => !!p.variants[v]?.from;
+  const isOut = (p, v) => !!p.variants[v]?.out;
+  const priceText = (p, v) => (isFrom(p, v) ? 'From ' : '') + money(price(p, v));
+  const first = (p, list = choices(p)) => list.find(v => !isOut(p, v) && !values(p, v).some(x => x.name === 'Ask the shop')) ?? list.find(v => !isOut(p, v)) ?? list[0];
+  // Lowest price and whether there are higher ones, for some or all of the choices
+  const lowest = (p, list = choices(p)) => { const n = list.map(v => price(p, v)), low = Math.min(...n); return { price: low, from: list.some(v => isFrom(p, v)) || Math.max(...n) > low }; };
+  const lowText = (p, list) => { const l = lowest(p, list); return (l.from ? 'From ' : '') + money(l.price); };
+  // The sold choice nearest to what the customer asked for: keeps option k, then as many of the others as possible
+  const closest = (p, ids, k = -1) => {
+    if (has(p, ids.join('+'))) return ids.join('+');
+    let best = null, top = -1;
+    for (const v of choices(p)) { const x = v.split('+'); if (k >= 0 && x[k] !== ids[k]) continue; const s = x.reduce((n, id, i) => n + (id === ids[i] ? 2 ** (x.length - i) : 0), 0) + (isOut(p, v) ? 0 : .5); if (s > top) { best = v; top = s; } }
+    return best ?? first(p);
   };
-  const price = (p, v) => (values(p, v) || []).reduce((n, x) => (x.price ?? n) + (x.add || 0), p.price);
-  const isOut = (p, v) => p.outOfStock.includes(v);
-  const choices = p => p.options.reduce((a, o) => a.flatMap(x => o.values.map(y => x ? x + '+' + y.id : y.id)), ['']);
-  const first = p => choices(p).find(v => !isOut(p, v)) ?? choices(p)[0];
-  const range = p => { const a = choices(p).map(v => price(p, v)); return [Math.min(...a), Math.max(...a)]; };
-  const label = (p, v) => (values(p, v) || []).map(x => x.name).join(', ');
-  const image = (p, v) => {
-    const i = p.options.findIndex(o => o.type === 'swatch');
-    return `assets/img/${p.id}_${i < 0 ? 'default' : (values(p, v) || p.options.map(o => o.values[0]))[i].id}_pair-s.webp`;
-  };
-  const stage = (p, v) => (values(p, v) || []).find(x => x.stage)?.stage || p.options.find(o => o.type === 'swatch')?.values[0].stage || p.art.stage;
+  const say = (o, x) => x.name === 'Ask the shop' ? `${o.name}: ask the shop` : x.name;
+  const label = (p, v, skip = '') => (values(p, v) || []).map((x, i) => p.options[i].name === skip ? '' : say(p.options[i], x)).filter(Boolean).join(', ');
+  const optionOf = (p, v, name) => values(p, v)?.[p.options.findIndex(o => o.name === name)];
+  const condition = (p, v) => optionOf(p, v, 'Condition')?.name || '';
+  const picture = (p, v) => { const i = p.options.findIndex(o => o.pic); return i < 0 ? 'default' : (values(p, v) || values(p, first(p)))[i].id; };
+  const image = (p, v) => `assets/img/${p.id}_${picture(p, v)}_pair-s.webp`;
+  const stage = (p, v) => (values(p, v) || []).find(x => x.stage)?.stage || p.art.stage;
+  // The choices that fit one iPhone, taken only from the model names in the shop's own list
+  const fits = (p, phone) => choices(p).filter(v => values(p, v).some(x => x.fits?.includes(phone)));
+
+  // KOKO: cash price plus the surcharge, in equal instalments. Both settings are in config.json. For information only.
+  const koko = n => { const { instalments: k, surchargePercent: s } = D.config.koko, cents = Math.round(n * (100 + s) / k); return `${money(cents % 100 ? cents / 100 : Math.round(cents / 100))} x ${k}`; };
 
   let memory = [];
   const read = () => {
@@ -39,20 +52,22 @@
 
   // Prices always come from the catalogue, never from what the browser saved.
   const lines = () => read().map(x => {
-    const p = byId[x.id], v = x.v || '', known = !!p && (p.options.length ? !!values(p, v) : !v);
+    const p = byId[x.id], v = String(x.v || ''), known = !!p && has(p, v);
     return { ...x, v, p, qty: qty(x.qty), ok: known && !isOut(p, v), problem: !known ? 'No longer in the shop' : isOut(p, v) ? 'Out of stock' : '',
-      name: p?.name || 'Unknown item', label: known ? label(p, v) : '', unit: known ? price(p, v) : 0 };
+      name: p?.name || 'Unknown item', label: known ? label(p, v, 'Condition') : '', condition: known ? condition(p, v) : '', unit: known ? price(p, v) : 0, from: known && isFrom(p, v) };
   });
+  const total = (l = lines()) => l.reduce((n, x) => n + (x.ok ? x.unit * x.qty : 0), 0);
 
   globalThis.CE = {
-    D, byId, money, values, price, isOut, choices, first, range, label, image, stage, MAX,
+    D, byId, money, has, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, label, optionOf, condition, picture, image, stage, fits, koko, MAX,
     bag: {
-      lines,
+      lines, total,
       count: () => lines().reduce((n, l) => n + l.qty, 0),
-      total: () => lines().reduce((n, l) => n + (l.ok ? l.unit * l.qty : 0), 0),
+      from: () => lines().some(l => l.ok && l.from),
+      totalText: () => (lines().some(l => l.ok && l.from) ? 'From ' : '') + money(total()),
       ready: () => { const l = lines(); return l.length > 0 && l.every(x => x.ok); },
       add(id, v, note = '') {
-        const p = byId[id]; if (!p || isOut(p, v)) return false;
+        const p = byId[id]; if (!p || !has(p, v) || isOut(p, v)) return false;
         const a = read(), n = { id, v, note }, hit = a.find(x => same(x, n));
         if (hit) hit.qty = qty(hit.qty + 1); else a.push({ ...n, qty: 1 });
         write(a); return true;

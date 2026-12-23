@@ -2,7 +2,7 @@
 
 Preview of the CellExpress online shop: home, shop, product, compare, bag and checkout pages. Plain HTML, CSS and JavaScript.
 
-**This is a preview.** All products, prices and stock are samples until CellExpress sends its own list. Address, phone, WhatsApp and hours are real. There is no online payment: checkout opens WhatsApp with the order typed in, the customer presses send, and the message says that prices are samples. Product pictures are illustrations.
+**This is a preview.** Products, conditions and cash prices come from the shop's own stock list. The delivery fee, returns and warranty terms are not confirmed yet, and the site says so. There is no online payment: checkout opens WhatsApp with the order typed in and the customer presses send. The KOKO line on product pages is for information only. Product pictures are illustrations.
 
 ## Open it
 Download the repository and double-click `site/index.html`. It works in any current browser without installing anything.
@@ -29,6 +29,6 @@ Run `npm install` in `tools` first. Chrome must be installed.
 - `node tools/test-motion.mjs` checks the scroll motion, print, and the page without scripts
 - `node tools/test-shop.mjs browse` (also `cart`, `checkout`) clicks through the shop
 
-Two tools need private files that are not included here: `tools/check-catalog.mjs` needs the imported accessory list `web-catalog-from-pos.csv`, and `tools/logo.mjs` needs the original logo files. Both look in the folder above this one.
+Some tools need private files that are not included here and are never committed. `tools/import-stock.mjs` and `tools/check-catalog.mjs` need the shop's stock lists, and `tools/logo.mjs` needs the original logo files. They look in the folder above this one.
 
 Never put payment keys or passwords in this repository. See `docs/payments.md`.

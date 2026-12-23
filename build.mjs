@@ -2,31 +2,35 @@
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const HERE = import.meta.dirname, SRC = path.join(HERE, 'src'), OUT = path.join(HERE, 'site');
 const json = f => JSON.parse(fs.readFileSync(path.join(SRC, 'data', f), 'utf8'));
-const cfg = json('config.json'), { categories, products } = json('products.json');
-if (cfg.allSamples) for (const p of products) p.sample = true; // one switch, see config.json
+const cfg = json('config.json'), { categories, devices, products } = json('products.json');
 globalThis.CE_DATA = { config: cfg, categories, products }; await import(pathToFileURL(path.join(SRC, 'js/store.js')).href);
-const { byId, money, choices, isOut, range, first, price } = globalThis.CE;
+const { byId, money, choices, isOut, first, price, priceText, lowest, lowText, condition } = globalThis.CE;
 const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const views = p => p.category === 'iphone' ? ['pair', 'detail'] : ['pair'];
+const picturesOf = p => (p.options.find(o => o.pic)?.values || [{ id: 'default' }]).flatMap(v => [...views(p), ...(p.id === HERO ? ['hero'] : [])].map(w => `${p.id}_${v.id}_${w}`));
+const HERO = 'iphone-17-pro-max';
 
 // Stop on data mistakes instead of building a wrong shop
 const bad = [];
 if (new Set(products.map(p => p.id)).size !== products.length) bad.push('Two products share an id');
 for (const p of products) {
   if (!categories.some(c => c.id === p.category)) bad.push(`${p.id}: unknown category`);
-  if (!(p.price > 0)) bad.push(`${p.id}: price missing`);
-  for (const o of p.outOfStock) if (!choices(p).includes(o)) bad.push(`${p.id}: outOfStock "${o}" is not a choice`);
-  const s = p.options.find(o => o.type === 'swatch');
-  for (const v of s ? s.values : [{ id: 'default' }]) for (const w of ['pair', 'detail']) for (const z of ['', '-s']) if (!fs.existsSync(path.join(SRC, `assets/img/${p.id}_${v.id}_${w}${z}.webp`))) bad.push(`missing picture ${p.id}_${v.id}_${w}${z}.webp`);
+  if (!choices(p).length) bad.push(`${p.id}: nothing to sell`);
+  for (const [v, x] of Object.entries(p.variants)) if (!(x.price > 0) || (v ? v.split('+') : []).length !== p.options.length || CE.values(p, v).includes(undefined)) bad.push(`${p.id}: choice "${v}" is wrong`);
+  if (p.category === 'iphone' && choices(p).some(v => !['Used', 'Brand New'].includes(condition(p, v)))) bad.push(`${p.id}: a phone has no condition`);
+  for (const n of picturesOf(p)) for (const z of ['', '-s']) if (!fs.existsSync(path.join(SRC, `assets/img/${n}${z}.webp`))) bad.push(`missing picture ${n}${z}.webp (run node tools/render.mjs)`);
 }
 if (bad.length) { console.error('Not built:\n- ' + bad.join('\n- ')); process.exit(1); }
 
 const phones = products.filter(p => p.category === 'iphone'), extras = products.filter(p => p.category !== 'iphone');
 const sw = p => p.options.find(o => o.type === 'swatch')?.values[0];
-const pic = (p, view = 'pair', o = {}) => { const s = o.sw || sw(p)?.id || 'default', b = `assets/img/${p.id}_${s}_${view}`, [a, z] = view === 'hero' ? [900, 1800] : [600, 1200];
-  return `<img ${o.id ? `id="${o.id}" ` : ''}src="${b}-s.webp" srcset="${b}-s.webp ${a}w, ${b}.webp ${z}w" sizes="${o.sizes || '(max-width:700px) 50vw, 25vw'}" width="${z}" height="${z}" alt="${o.alt === '' ? '' : e(`Illustration of ${p.name}${sw(p) ? ' in ' + (p.options.find(x => x.type === 'swatch').values.find(x => x.id === s).name) : ''}`)}" data-sw="${s}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
-const stageOf = p => sw(p)?.stage || p.art.stage;
-const priceText = p => { const [a, b] = range(p); return (a === b ? '' : 'From ') + money(a); };
-const sample = '<span class="tag">Sample</span>';
+const pic = (p, view = 'pair', o = {}) => { const s = o.sw || CE.picture(p, first(p)), b = `assets/img/${p.id}_${s}_${view}`, [a, z] = view === 'hero' ? [900, 1800] : [600, 1200], c = p.options.find(x => x.type === 'swatch')?.values.find(x => x.id === s);
+  return `<img ${o.id ? `id="${o.id}" ` : ''}src="${b}-s.webp" srcset="${b}-s.webp ${a}w, ${b}.webp ${z}w" sizes="${o.sizes || '(max-width:700px) 50vw, 25vw'}" width="${z}" height="${z}" alt="${o.alt === '' ? '' : e(`Illustration of ${p.name}${c ? ' in ' + c.name : ''}`)}" data-sw="${s}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
+const stageOf = p => CE.stage(p, first(p));
+const conditions = p => p.options.find(o => o.name === 'Condition')?.values.map(v => v.name) || [];
+const fitsOf = p => [...new Set([...p.options.flatMap(o => o.values.flatMap(v => v.fits || [])), ...(['cases', 'camera'].includes(p.category) && /Galaxy|Pixel/.test(p.name + p.options.map(o => o.values.map(v => v.name)).join()) ? ['other'] : [])])];
+const deviceOptions = devices.map(d => `<option value="${d.id}">${d.name}</option>`).join('') + '<option value="other">Samsung or Pixel</option>';
 const anyStock = p => choices(p).some(v => !isOut(p, v));
 const wait = t => `<span class="wait">${t}</span>`;
 const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
@@ -59,12 +63,12 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
 </head>
 <body data-page="${name}"${attrs}>
 <a class="skip" href="#main">Skip to content</a>
-${cfg.preview ? `<p class="notice">Preview. ${cfg.allSamples ? 'Products, prices and stock are samples.' : 'iPhone models and iPhone prices are samples.'}</p>` : ''}
+${cfg.preview ? `<p class="notice">Preview. The shop has not approved this website yet.</p>` : ''}
 <header class="head">
 <a class="mark" href="index.html" aria-label="${cfg.name}, home"><img src="assets/brand/mark-black.png" width="160" height="106" alt=""></a>
 <button id="menu-button" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${h === file ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-<a class="bag" id="bag-link" href="cart.html">Bag <span id="bag-count"></span></a>
+<a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a>
 </header>
 <main id="main" tabindex="-1">
 ${body}
@@ -86,33 +90,32 @@ ${cfg.whatsapp ? '' : `<dialog id="chat" aria-labelledby="chat-title"><h2 id="ch
 `.replace(/^\s*\n/gm, '');
 }
 
-const card = (p, i = 0, big = false, r = 'pic') => `<a data-r="${r}" class="card${big ? ' big' : ''}" href="product-${p.id}.html" data-i="${i}" data-category="${p.category}" data-price="${range(p)[0]}" data-name="${e(p.name)}" data-stock="${anyStock(p) ? 'yes' : 'no'}" data-search="${e([p.name, p.brand, p.line, categories.find(c => c.id === p.category).name, ...p.options.flatMap(o => o.values.map(v => v.name))].join(' ').toLowerCase())}">
+const card = (p, i = 0, big = false, r = 'pic', q = '') => `<a data-r="${r}" class="card${big ? ' big' : ''}" href="product-${p.id}.html${q}" data-id="${p.id}" data-i="${i}" data-category="${p.category}" data-price="${lowest(p).price}" data-fits="${fitsOf(p).join(' ')}" data-condition="${conditions(p).join(',')}" data-name="${e(p.name)}" data-stock="${anyStock(p) ? 'yes' : 'no'}" data-search="${e([p.name, p.brand, p.line, categories.find(c => c.id === p.category).name, ...p.options.flatMap(o => o.values.map(v => v.name))].join(' ').toLowerCase())}">
 <span class="card-stage" style="--stage:${stageOf(p)}">${pic(p, 'pair', { alt: '', sizes: big ? '(max-width:700px) 100vw, 50vw' : undefined })}</span>
-<span class="card-name">${e(p.name)}</span><span class="card-price">${priceText(p)} ${p.sample ? sample : ''}</span>${anyStock(p) ? '' : '<span class="card-out">Out of stock</span>'}</a>`;
+<span class="card-name">${e(p.name)}</span><span class="card-price">${q ? lowText(p, CE.fits(p, q.slice(5))) : lowText(p)}</span>${conditions(p).length ? `<span class="card-cond">${conditions(p).join(' or ')}</span>` : ''}${anyStock(p) ? '' : '<span class="card-out">Out of stock</span>'}</a>`;
 
 const pages = {};
 const add = (file, o) => { pages[file] = layout({ file, name: o.name || file.replace('.html', ''), ...o }); };
 
 // Home
 {
-  const h = byId['iphone-18-pro'], lineup = [...phones].sort((a, b) => phones.indexOf(a) - phones.indexOf(b));
-  const tile = (id, view, cls, swId) => { const p = byId[id], s = p.options[0].values.find(v => v.id === swId) || sw(p);
-    return `<article data-r="tile" class="tile ${cls}" style="--stage:${s.stage}"><div class="tile-text"><h3>${p.name}</h3><p>${p.line}</p><p class="tile-price">${priceText(p)} ${sample}</p><a class="button" href="product-${id}.html?v=${s.id}+256gb">Choose<span class="sr"> ${p.name}</span></a></div>${pic(p, view, { sw: s.id, sizes: '(max-width:900px) 100vw, 60vw' })}</article>`; };
-  const feat = extras.filter(p => p.featured); feat.unshift(...feat.splice(feat.findIndex(p => p.id === 'anker-soundcore-r50i-nc'), 1));
-  add('index.html', { name: 'home', ld: address ? { '@context': 'https://schema.org', '@type': 'MobilePhoneStore', name: cfg.name, address: { '@type': 'PostalAddress', streetAddress: cfg.address.street, addressLocality: cfg.address.city, postalCode: cfg.address.postcode, addressCountry: 'LK' }, telephone: tel?.slice(4), email: cfg.email, openingHours: cfg.hoursCode, hasMap: cfg.mapUrl, sameAs: [cfg.instagram].filter(Boolean) } : null, title: `${cfg.name} | iPhone, charging, audio and cases`, desc: 'Choose an iPhone finish and storage, or shop adapters, power banks, earbuds and cases. Prices and stock are shown before you order.', body: `
+  const h = byId[HERO], hv = first(h), lineup = phones.slice(0, 6);
+  const tile = (id, view, cls, swId) => { const p = byId[id], v = choices(p).find(x => x.startsWith(swId + '+')), s = CE.values(p, v)[0];
+    return `<article data-r="tile" class="tile ${cls}" style="--stage:${s.stage}"><div class="tile-text"><h3>${p.name}</h3><p>${condition(p, v)}, ${s.name}</p><p class="tile-price">${lowText(p, choices(p).filter(x => x.startsWith(swId + '+') && condition(p, x) === condition(p, v)))}</p><a class="button" href="product-${id}.html?v=${v}">Choose<span class="sr"> ${p.name}</span></a></div>${pic(p, view, { sw: s.id, sizes: '(max-width:900px) 100vw, 60vw' })}</article>`; };
+  const feat = ['anker-r50i-nc', 'magsafe-clear-case', 'original-20w-usb-c-adapter', 'wiwu-power-bank-10000', 'soundcore-select-4-go'].map(id => byId[id]).filter(Boolean);
+  add('index.html', { name: 'home', ld: address ? { '@context': 'https://schema.org', '@type': 'MobilePhoneStore', name: cfg.name, address: { '@type': 'PostalAddress', streetAddress: cfg.address.street, addressLocality: cfg.address.city, postalCode: cfg.address.postcode, addressCountry: 'LK' }, telephone: tel?.slice(4), email: cfg.email, openingHours: cfg.hoursCode, hasMap: cfg.mapUrl, sameAs: [cfg.instagram].filter(Boolean) } : null, title: `${cfg.name} | iPhone, charging, audio and cases`, desc: 'Used and Brand New iPhones, cases, lens guards, chargers, cables, power banks and earbuds. Prices and stock are shown before you order.', body: `
 <section class="hero" style="--stage:${sw(h).stage}">
 <h1>Everything<br>for you.</h1>
 <div class="hero-img">${pic(h, 'hero', { id: 'hero-img', eager: true, sizes: '(max-width:900px) 100vw, 62vw' })}</div>
 <div class="hero-foot">
-<div><h2>${h.name}</h2><p>${priceText(h)} ${sample}</p></div>
-<fieldset class="finish"><legend>Finish: <span id="hero-finish">${sw(h).name}</span></legend>${h.options[0].values.map((v, i) => `<label class="dot" style="--c:${v.hex}"><input type="radio" name="hero-finish" value="${v.id}"${i ? '' : ' checked'}><span class="sr">${v.name}</span></label>`).join('')}</fieldset>
-<a class="button" id="hero-link" href="product-${h.id}.html">Choose yours</a>
+<div><h2>${h.name}</h2><p>${condition(h, hv)}, ${CE.label(h, hv, 'Condition')}</p><p>${lowText(h)}</p></div>
+<a class="button" id="hero-link" href="product-${h.id}.html">See this iPhone</a>
 </div></section>
-<section class="lineup" aria-labelledby="lineup-h"><div class="wrap split" data-r="rise"><h2 id="lineup-h">Six models, side by side.</h2><a class="more" href="compare.html">Compare them ${arrow}</a></div>
-<ul data-r="models" class="models" aria-label="iPhone models">${lineup.map(p => `<li${p.art.kind === 'duo' ? ' class="wide"' : ''} style="--h:${p.art.h ? (p.art.h / 16.34).toFixed(3) : 1}"><a href="product-${p.id}.html"><span class="model-img">${pic(p, 'pair', { alt: '', sizes: '240px' })}</span><strong>${p.name}</strong><span>${p.specs.Display.split(/ OLED| inner/)[0]}</span></a></li>`).join('')}</ul></section>
-<section class="tiles" aria-label="iPhone">${tile('iphone-duo', 'pair', 'a', 'night-sky')}${tile('iphone-air', 'detail', 'b crop', 'light-gold')}${tile('iphone-17', 'detail', 'c crop', 'sage')}${tile('iphone-18-pro-max', 'pair', 'd', 'burgundy')}</section>
+<section class="lineup" aria-labelledby="lineup-h"><div class="wrap split" data-r="rise"><h2 id="lineup-h">Newest models first.</h2><a class="more" href="shop.html?category=iphone">See all ${phones.length} models ${arrow}</a><a class="more" href="compare.html">Compare them ${arrow}</a></div>
+<ul data-r="models" class="models" aria-label="iPhone models">${lineup.map(p => `<li style="--h:${p.art.h ? (p.art.h / 16.34).toFixed(3) : 1}"><a href="product-${p.id}.html"><span class="model-img">${pic(p, 'pair', { alt: '', sizes: '240px' })}</span><strong>${p.name}</strong><span>${p.specs.Display.split(' ')[0]}</span><span>${conditions(p).join(' or ')}</span></a></li>`).join('')}</ul></section>
+<section class="tiles" aria-label="iPhone">${tile('iphone-air', 'pair', 'a', 'cloud-white')}${tile('iphone-16', 'detail', 'b crop', 'pink')}${tile('iphone-13-pro', 'detail', 'c crop', 'sierra-blue')}${tile('iphone-14-pro', 'pair', 'd', 'deep-purple')}</section>
 <section class="wrap block" aria-labelledby="now-h"><div class="split" data-r="rise"><h2 id="now-h">Accessories</h2><a class="more" href="shop.html">See all products ${arrow}</a></div><div class="featured">${feat.map((p, i) => card(p, i, i === 0, 'card')).join('')}</div></section>
-<section class="wrap block" aria-labelledby="cat-h"><h2 id="cat-h" class="sr">Categories</h2><ul class="cats">${[['charging', 'anker-power-adapter-20w'], ['audio', 'apple-lightning-earpods'], ['cases', 'just-fun-case']].map(([c, id]) => { const k = categories.find(x => x.id === c); return `<li data-r="row"><a href="shop.html?category=${c}"><strong>${k.name}</strong><span>${k.blurb}</span>${pic(byId[id], 'pair', { alt: '', sizes: '180px' })}</a></li>`; }).join('')}</ul></section>
+<section class="wrap block" aria-labelledby="cat-h"><h2 id="cat-h" class="sr">Categories</h2><form class="device-pick" action="shop.html" data-r="rise"><input type="hidden" name="category" value="cases"><label for="device-home">Which iPhone do you have?</label><select id="device-home" name="for">${deviceOptions}</select><button class="button" type="submit">See what fits</button></form><ul class="cats">${[['cases', 'silicone-case'], ['charging', 'anker-zolo-20w-charger'], ['audio', 'original-earpods']].map(([c, id]) => { const k = categories.find(x => x.id === c); return `<li data-r="row"><a href="shop.html?category=${c}"><strong>${k.name}</strong><span>${k.blurb}</span>${pic(byId[id], 'pair', { alt: '', sizes: '180px' })}</a></li>`; }).join('')}</ul></section>
 <section class="how" aria-labelledby="how-h"><div class="wrap" data-r="list"><h2 id="how-h">Know exactly what you are ordering.</h2><dl>
 <div><dt>The exact one</dt><dd>Pick the colour, storage or fit. The price and stock change with your choice.</dd></div>
 <div><dt>Stock comes first</dt><dd>Every choice shows In stock or Out of stock before you add it.</dd></div>
@@ -125,11 +128,14 @@ function contact() {
 }
 
 // Shop
-add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhone, charging, audio, cases and camera protection with prices and stock.', body: `
-<div class="wrap page-head"><h1>Shop</h1><p id="blurb">iPhone, charging, audio, cases and camera protection.</p></div>
-<form id="filters" class="wrap filters" data-blurb="iPhone, charging, audio, cases and camera protection.">
+const BLURB = 'iPhones marked Used or Brand New, and accessories in stock.';
+add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhones, cases, camera protection, charging, cables, power banks, audio, storage and car chargers with prices and stock.', body: `
+<div class="wrap page-head"><h1>Shop</h1><p id="blurb">${BLURB}</p></div>
+<form id="filters" class="wrap filters" data-blurb="${BLURB}">
 <fieldset class="chips"><legend class="sr">Category</legend>${[{ id: 'all', name: 'All' }, ...categories].map((c, i) => `<label><input type="radio" name="category" value="${c.id}"${i ? '' : ' checked'}><span>${c.name}</span></label>`).join('')}</fieldset>
-<div class="tools"><label class="search"><span class="sr">Search products</span><input type="search" name="q" placeholder="Search products"></label>
+<div class="tools"><label class="sort" id="for-box">Which iPhone do you have? <select name="for"><option value="">Any</option>${deviceOptions}</select></label>
+<label class="sort" id="condition-box" hidden>Condition <select name="condition"><option value="">Any</option><option>Brand New</option><option>Used</option></select></label>
+<label class="search"><span class="sr">Search products</span><input type="search" name="q" placeholder="Search products"></label>
 <label class="check"><input type="checkbox" name="stock"> In stock only</label>
 <label class="sort">Sort <select name="sort"><option value="featured">Shop order</option><option value="low">Price, low to high</option><option value="high">Price, high to low</option><option value="name">Name</option></select></label></div></form>
 <div class="wrap"><p id="result-count" class="count" role="status">${products.length} products</p><h2 class="sr">Products</h2><div id="grid" class="grid">${products.map((p, i) => card(p, i)).join('')}</div>
@@ -137,37 +143,43 @@ add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhone, cha
 
 // Products
 for (const p of products) {
-  const v = first(p), vals = v.split('+'), s = p.options.findIndex(o => o.type === 'swatch'), swId = s < 0 ? 'default' : vals[s], cat = categories.find(c => c.id === p.category);
-  const phone = p.category === 'iphone', more = (phone ? ['anker-power-adapter-20w', 'usb-c-c-cable-60w', 'wiwu-power-bank-10000mah', 'anker-soundcore-r50i-nc'].map(x => byId[x]) : [...products.filter(x => x !== p && x.category === p.category), ...extras.filter(x => x !== p && x.category !== p.category && x.featured)].slice(0, 4));
-  const opts = p.options.map((o, i) => o.values.length === 1 ? `<div class="fixed"><input type="hidden" name="o${i}" value="${o.values[0].id}"><span>${o.name}</span> ${e(o.values[0].name)}</div>`
-    : `<fieldset class="${o.type === 'swatch' ? 'swatches' : o.values.length === 4 && o.name === 'Storage' ? 'picks four' : 'picks'}"><legend>${o.name}: <span id="o${i}-name">${e(o.values.find(x => x.id === vals[i]).name)}</span></legend>${o.values.map(x => `<label${o.type === 'swatch' ? ` class="dot" style="--c:${x.hex}"` : ''}><input type="radio" name="o${i}" value="${x.id}"${x.id === vals[i] ? ' checked' : ''}><span class="${o.type === 'swatch' ? 'name sr' : ''}">${e(x.name)}</span><span class="sr"></span></label>`.replace('<span class="name sr">' + e(x.name) + '</span><span class="sr"></span>', `<span class="nm">${e(x.name)}</span><span class="sr"></span>`)).join('')}</fieldset>`).join('');
-  add(`product-${p.id}.html`, { name: 'product', attrs: ` data-product="${p.id}"`, title: `${p.name} | ${cfg.name}`, desc: `${p.name}. ${p.line} ${p.sample ? 'Sample listing.' : priceText(p) + '.'}`,
-    ld: p.sample ? null : { '@context': 'https://schema.org', '@type': 'Product', name: p.name, ...(p.brand && { brand: { '@type': 'Brand', name: p.brand } }), offers: choices(p).map(c => ({ '@type': 'Offer', ...(c && { name: CE.label(p, c) }), price: price(p, c), priceCurrency: 'LKR', availability: `https://schema.org/${isOut(p, c) ? 'OutOfStock' : 'InStock'}` })) },
+  const v = first(p), vals = v.split('+'), swId = CE.picture(p, v), cat = categories.find(c => c.id === p.category);
+  const phone = p.category === 'iphone', q = `?for=${p.id}`;
+  const goes = phone && [extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id) && x.options.some(o => o.type)) || extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'camera' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'cables' && x.conn === p.conn), byId['anker-zolo-20w-charger'], byId['wiwu-power-bank-10000'], byId['anker-r50i-nc']].filter(Boolean);
+  const same = products.filter(x => x.category === p.category), at = same.indexOf(p), more = (phone ? goes : [...same.slice(at + 1), ...same.slice(0, at)]).slice(0, 4);
+  const opts = p.options.map((o, i) => { const now = o.values.find(x => x.id === vals[i]);
+    if (o.values.length === 1) return `<div class="fixed"><input type="hidden" name="o${i}" value="${now.id}"><span>${o.name}:</span> ${e(now.name)}</div>`;
+    if (o.name === 'Model' && o.values.length > 6) return `<div class="field"><label for="o${i}">Which phone do you have?</label><select id="o${i}" name="o${i}">${o.values.map(x => `<option value="${x.id}"${x === now ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>`;
+    return `<fieldset class="${o.type === 'swatch' ? 'swatches' : 'picks'}${o.values.some(x => x.name.length > 20) ? ' long' : ''}"><legend>${o.name}: <span id="o${i}-name">${e(now.name)}</span></legend>${o.values.map(x => `<label${o.type === 'swatch' ? ` class="dot" style="--c:${x.hex}"` : ''}><input type="radio" name="o${i}" value="${x.id}"${x === now ? ' checked' : ''}><span class="nm">${e(x.name)}</span><span class="sr state"></span></label>`).join('')}</fieldset>`; }).join('');
+  add(`product-${p.id}.html`, { name: 'product', attrs: ` data-product="${p.id}"`, title: `${p.name} | ${cfg.name}`, desc: `${[p.name, p.line?.replace(/\.$/, ''), conditions(p).join(' or '), lowText(p)].filter(Boolean).join('. ')}.`,
+    ld: { '@context': 'https://schema.org', '@type': 'Product', name: p.name, ...(p.brand && { brand: { '@type': 'Brand', name: p.brand } }), offers: choices(p).map(c => ({ '@type': 'Offer', ...(c && { name: CE.label(p, c) }), price: price(p, c), priceCurrency: 'LKR', ...(phone && { itemCondition: `https://schema.org/${condition(p, c) === 'Used' ? 'Used' : 'New'}Condition` }), availability: `https://schema.org/${isOut(p, c) ? 'OutOfStock' : 'InStock'}` })) },
     body: `
 <div class="product"><div class="stage" style="--stage:${CE.stage(p, v)}"><nav class="crumb" aria-label="Breadcrumb"><a href="shop.html">Shop</a> / <a href="shop.html?category=${cat.id}">${cat.name}</a></nav>
 ${pic(p, 'pair', { id: 'shot', sw: swId, eager: true, sizes: '(max-width:900px) 100vw, 60vw' })}
-<div class="views" role="group" aria-label="Picture">${[['pair', 'Whole'], ['detail', 'Close']].map(([w, t], i) => `<button type="button" data-view="${w}" aria-pressed="${!i}"><img src="assets/img/${p.id}_${swId}_${w}-s.webp" data-view="${w}" alt="" width="64" height="64">${t}</button>`).join('')}<span>Illustration</span></div></div>
-<div class="buy"><h1>${e(p.name)}</h1><p class="lead">${e(p.line)}</p>
-<p class="price"><span id="price">${money(price(p, v))}</span> ${p.sample ? `<span class="tag">${cfg.allSamples ? 'Sample price and stock' : 'Sample price'}</span>` : ''}</p><p id="stock" class="stock">In stock</p>
-<form id="options" novalidate>${opts}
-${p.ask ? `<div class="field"><label for="note">${p.ask}</label><input id="note" name="note" maxlength="40" placeholder="For example iPhone 16 Pro" aria-describedby="note-error" required><p id="note-error" class="error" hidden>Enter your iPhone model so the shop can match it.</p></div>` : ''}
-${phone ? `<dl class="terms"><div><dt>Cash price</dt><dd><span id="cash"></span></dd></div><div><dt>Over ${cfg.sampleTerms.months} months</dt><dd><span id="monthly"></span> a month</dd></div></dl><p class="hint">Sample terms. The shop will confirm its cash discount and instalment plans.</p>` : ''}
+<div class="views" role="group" aria-label="Picture">${[['pair', 'Whole'], ['detail', 'Close']].map(([w, t], i) => `<button type="button" data-view="${w}" aria-pressed="${!i}"${views(p).includes(w) && phone ? '' : ' hidden'}><img src="assets/img/${p.id}_${swId}_${views(p).includes(w) ? w : 'pair'}-s.webp" data-view="${w}" alt="" width="64" height="64">${t}</button>`).join('')}<span>Illustration</span></div></div>
+<div class="buy"><h1>${e(p.name)}</h1>${p.line ? `<p class="lead">${e(p.line)}</p>` : ''}
+<div class="price-box"><p class="price-label">Cash price</p><p class="price"><span id="price">${priceText(p, v)}</span>${phone ? ` <span class="tag" id="cond">${condition(p, v)}</span>` : ''}</p>
+<p class="koko"><span>KOKO</span> <strong id="koko">${CE.isFrom(p, v) ? 'From ' : ''}${CE.koko(price(p, v))}</strong></p><p class="koko-note">Pay in ${cfg.koko.instalments} instalments</p></div>
+<p id="stock" class="stock">${isOut(p, v) ? 'Out of stock' : 'In stock'}</p>
+<p id="from-note" class="hint"${CE.isFrom(p, v) ? '' : ' hidden'}>The shop has this choice at more than one price. This is the lowest. The shop confirms the exact ${phone ? 'handset' : 'item'} on WhatsApp.</p>
+<form id="options" novalidate>${opts}<p id="changed" class="hint" hidden></p>
+${p.ask ? `<div class="field"><label for="note">${p.ask}</label><input id="note" name="note" maxlength="40" placeholder="${p.askHint}" aria-describedby="note-error" required><p id="note-error" class="error" hidden>${p.askError}</p></div>` : ''}
 <div class="actions"><button id="add" class="button" type="submit">Add to bag</button><button id="wa" class="button quiet" type="button">Order on WhatsApp</button></div>
 <p id="added" class="added" hidden><span></span> <a href="cart.html">View bag</a></p></form>
 <p class="hint">Island-wide delivery or store pickup. <a href="delivery.html">Delivery</a>, <a href="returns.html">returns</a> and <a href="warranty.html">warranty</a> terms are still being confirmed.</p></div></div>
-${p.specs ? `<section class="wrap block specs" aria-labelledby="spec-h" data-r="list"><h2 id="spec-h">Specifications</h2><div><dl>${Object.entries(p.specs).map(([k, x]) => `<div><dt>${k}</dt><dd>${e(x)}</dd></div>`).join('')}</dl><p class="hint">From <a href="${p.specSource}" rel="noopener">Apple’s US specification page</a>. Models sold in Sri Lanka may differ.</p><a class="more" href="compare.html?m=${[p.id, ...['iphone-18-pro', 'iphone-air', 'iphone-17'].filter(x => x !== p.id)].slice(0, 3).join(',')}">Compare with other models ${arrow}</a></div></section>` : ''}
-<section class="wrap block" aria-labelledby="more-h"><h2 id="more-h" data-r="rise">${phone ? 'To go with it' : 'You may also need'}</h2><div class="grid few">${more.map((x, i) => card(x, i, false, 'card')).join('')}</div></section>` });
+${p.specs ? `<section class="wrap block specs" aria-labelledby="spec-h" data-r="list"><h2 id="spec-h">Specifications</h2><div><dl>${Object.entries(p.specs).map(([k, x]) => `<div><dt>${k}</dt><dd>${e(x)}</dd></div>`).join('')}</dl><p class="hint">From <a href="${p.specSource}" rel="noopener">Apple’s US specification page</a>. Models sold in Sri Lanka may differ. Water resistance is the rating for a new phone.</p><a class="more" href="compare.html?m=${[p.id, ...['iphone-17-pro-max', 'iphone-air', 'iphone-16'].filter(x => x !== p.id)].slice(0, 3).join(',')}">Compare with other models ${arrow}</a></div></section>` : ''}
+<section class="wrap block" aria-labelledby="more-h"><h2 id="more-h" data-r="rise">${phone ? 'To go with it' : 'You may also need'}</h2><div class="grid few">${more.map((x, i) => card(x, i, false, 'card', phone && fitsOf(x).includes(p.id) ? q : '')).join('')}</div></section>` });
 }
 
 // Compare
 {
-  const rows = ['Display', 'Chip', 'Rear camera', 'Material', 'Depth', 'Weight', 'Water resistance'], start = ['iphone-18-pro', 'iphone-air', 'iphone-17'];
-  const side = p => { const h = p.art.h || 11.78, d = p.art.d || 1.13; return `<span class="side" style="height:${(h * 9).toFixed(0)}px;width:${(d * 9).toFixed(1)}px;background:${sw(p).hex}"></span><span>${p.art.kind === 'duo' ? 'Closed' : p.specs.Depth}</span>`; };
-  const cell = (p, r) => r === 'top' ? `<a class="cmp-img" style="--stage:${stageOf(p)}" href="product-${p.id}.html">${pic(p, 'pair', { sizes: '(max-width:700px) 50vw, 33vw' })}</a>` : r === 'price' ? `${priceText(p)} ${sample}<a class="button" href="product-${p.id}.html">Choose<span class="sr"> ${p.name}</span></a>` : r === 'side' ? side(p)
+  const rows = ['Display', 'Chip', 'Rear camera', 'Material', 'Depth', 'Weight', 'Water resistance'], start = ['iphone-17-pro-max', 'iphone-air', 'iphone-16'];
+  const side = p => { const h = p.art.h || 11.78, d = p.art.d || 1.13; return `<span class="side" style="height:${(h * 9).toFixed(0)}px;width:${(d * 9).toFixed(1)}px;background:${sw(p).hex}"></span><span>${p.specs.Depth}</span>`; };
+  const cell = (p, r) => r === 'top' ? `<a class="cmp-img" style="--stage:${stageOf(p)}" href="product-${p.id}.html">${pic(p, 'pair', { sizes: '(max-width:700px) 50vw, 33vw' })}</a>` : r === 'price' ? `${conditions(p).map(c => `<p class="cmp-price"><b>${c}</b> ${lowText(p, choices(p).filter(v => condition(p, v) === c))}</p>`).join('')}<a class="button" href="product-${p.id}.html">Choose<span class="sr"> ${p.name}</span></a>` : r === 'side' ? side(p)
     : r === 'finish' ? `<span class="mini">${p.options[0].values.map(v => `<i style="--c:${v.hex}"></i>`).join('')}</span>${p.options[0].values.map(v => v.name).join(', ')}` : r === 'storage' ? p.options[1].values.map(v => v.name).join(', ') : e(p.specs[r]);
-  const all = [['top', 'Model'], ['price', 'Price'], ['side', 'Side view, to one scale'], ['finish', 'Finishes'], ['storage', 'Storage'], ...rows.map(r => [r, r])];
+  const all = [['top', 'Model'], ['price', 'Condition and cash price'], ['side', 'Side view, to one scale'], ['finish', 'Finishes'], ['storage', 'Storage'], ...rows.map(r => [r, r])];
   add('compare.html', { title: `Compare iPhone | ${cfg.name}`, desc: 'Compare three iPhone models by size, display, cameras, storage and weight.', body: `
-<div class="wrap page-head"><h1>Compare iPhone</h1><p>Choose the models to put side by side. Prices are samples.</p></div>
+<div class="wrap page-head"><h1>Compare iPhone</h1><p>Choose the models to put side by side. Every iPhone in the shop is here.</p></div>
 <div class="wrap"><table class="compare"><caption class="sr">iPhone comparison</caption><thead><tr>${start.map((id, i) => `<th scope="col"><label class="sr" for="m${i}">Model ${i + 1}</label><select id="m${i}">${phones.map(p => `<option value="${p.id}"${p.id === id ? ' selected' : ''}>${p.name}</option>`).join('')}</select></th>`).join('')}</tr></thead>
 <tbody>${all.map(([r, t]) => `${r === 'top' ? '' : `<tr class="row-name"><th scope="rowgroup" colspan="3">${t}</th></tr>`}<tr class="r-${r.toLowerCase().replace(/ /g, '-')}">${start.map((id, i) => `<td data-col="${i}" data-row="${r}">${cell(byId[id], r)}</td>`).join('')}</tr>`).join('')}</tbody></table>
 <p class="hint">Specifications are from Apple’s US pages: ${[...new Set(phones.map(p => p.specSource))].map((u, i) => `<a href="${u}" rel="noopener">${phones.find(p => p.specSource === u).name}</a>`).join(', ')}. Models sold in Sri Lanka may differ.</p>
@@ -178,7 +190,7 @@ ${p.specs ? `<section class="wrap block specs" aria-labelledby="spec-h" data-r="
 add('cart.html', { name: 'cart', title: `Your bag | ${cfg.name}`, desc: 'Review your bag.', body: `
 <div class="wrap cart"><h1 tabindex="-1">Your bag</h1>
 <div id="empty" hidden><p class="lead">Your bag is empty.</p><a class="button" href="shop.html">Go to the shop</a></div>
-<div id="full" class="two" hidden><ul id="lines" class="lines"></ul><aside class="summary" aria-labelledby="sum-h"><h2 id="sum-h">Summary</h2><dl><div><dt>Subtotal</dt><dd id="subtotal"></dd></div><div><dt>Delivery</dt><dd>To be confirmed</dd></div><div class="total"><dt>Total</dt><dd id="total"></dd></div></dl><p class="hint">The delivery fee is not included.</p><p class="hint" id="has-sample">Lines marked Sample have sample prices${cfg.allSamples ? ' and stock' : ''}.</p><a class="button" id="to-checkout" role="link" href="checkout.html">Checkout</a><a class="more" href="shop.html">Keep shopping</a></aside></div></div>` });
+<div id="full" class="two" hidden><ul id="lines" class="lines"></ul><aside class="summary" aria-labelledby="sum-h"><h2 id="sum-h">Summary</h2><dl><div><dt>Subtotal</dt><dd id="subtotal"></dd></div><div><dt>Delivery</dt><dd>To be confirmed</dd></div><div class="total"><dt>Total</dt><dd id="total"></dd></div></dl><p class="hint">The delivery fee is not included.</p><p class="hint" id="has-from" hidden>From means the shop has that choice at more than one price. The shop confirms the exact item and price on WhatsApp.</p><a class="button" id="to-checkout" role="link" href="checkout.html">Checkout</a><a class="more" href="shop.html">Keep shopping</a></aside></div></div>` });
 const field = (n, l, type, ac, x = '') => `<div class="field"><label for="${n}">${l}</label><input id="${n}" name="${n}" type="${type}" autocomplete="${ac}" aria-describedby="${n}-error" required ${x}><p id="${n}-error" class="error"></p></div>`;
 add('checkout.html', { name: 'checkout', title: `Checkout | ${cfg.name}`, desc: 'Send your order to the shop on WhatsApp.', body: `
 <div class="wrap cart"><h1>Checkout</h1><div id="blocked" hidden><p class="lead">Your bag is empty or has an item that cannot be ordered.</p><a class="button" href="cart.html">Open the bag</a></div>
@@ -203,9 +215,9 @@ policy('privacy', 'Privacy', 'What happens to the details you give us.', [['What
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith('.html') && !pages[f]) fs.unlinkSync(path.join(OUT, f)); // pages of removed products
 for (const [f, h] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, f), h);
-const slim = products.map(({ id, name, brand, category, price, options, outOfStock, art, sample, ask }) => ({ id, name, brand, category, price, options, outOfStock, art: { stage: art.stage }, sample, ask }));
+const slim = products.map(({ id, name, brand, category, options, variants, art, ask, conn }) => ({ id, name, brand, category, options: options.map(o => ({ ...o, values: o.values.map(({ art, ...v }) => v) })), variants, art: { stage: art.stage }, ask, conn }));
 const { note, ...pub } = cfg; if (cfg.whatsapp) pub.whatsapp = intl(cfg.whatsapp);
-fs.writeFileSync(path.join(OUT, 'data.js'), '// Made by build.mjs. Edit src/data instead.\nglobalThis.CE_DATA=' + JSON.stringify({ config: pub, categories, products: slim }) + ';\n');
+fs.writeFileSync(path.join(OUT, 'data.js'), '// Made by build.mjs. Edit src/data instead.\nglobalThis.CE_DATA=' + JSON.stringify({ config: pub, categories, devices, products: slim }) + ';\n');
 for (const f of ['motion.js', 'store.js', 'app.js']) fs.copyFileSync(path.join(SRC, 'js', f), path.join(OUT, f));
-fs.copyFileSync(path.join(SRC, 'css/site.css'), path.join(OUT, 'site.css')); fs.cpSync(path.join(SRC, 'assets'), path.join(OUT, 'assets'), { recursive: true });
+fs.copyFileSync(path.join(SRC, 'css/site.css'), path.join(OUT, 'site.css')); fs.rmSync(path.join(OUT, 'assets/img'), { recursive: true, force: true }); fs.cpSync(path.join(SRC, 'assets'), path.join(OUT, 'assets'), { recursive: true });
 console.log(`${Object.keys(pages).length} pages built in ${OUT}`);
