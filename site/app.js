@@ -48,7 +48,9 @@
   };
   const orderLink = o => {
     for (const short of [false, true]) { const u = link(orderText(o, short)); if (u.length <= LIMIT) return u; }
-    let n = o.lines.length; while (n > 1 && link(orderText(o, true, n)).length > LIMIT) n--;
+    // The most items that still fit, found by halving, so a very full bag does not make the page wait
+    let n = 1, high = o.lines.length - 1;
+    while (n < high) { const mid = Math.ceil((n + high) / 2); if (link(orderText(o, true, mid)).length <= LIMIT) n = mid; else high = mid - 1; }
     return link(orderText(o, true, n));
   };
 
@@ -243,11 +245,9 @@
     const plugs = (p, v) => [p.conn, ...CE.values(p, v).map(x => x.conn)].filter(Boolean).join(' ').split(/[\s,]+/).filter(Boolean);
     const PLUG = { lightning: 'Lightning', 'usb-c': 'USB-C' };
     const model = (p, v) => CE.optionOf(p, v, 'Model')?.name || '';
-    // One cover cannot fit both a Pro and a Pro Max, so a cover listed for both sizes is not offered as a match
-    const oneSize = (p, v) => !(/Pro Max/.test(model(p, v)) && model(p, v).includes(' / '));
     const sold = (p, list) => list.filter(v => !CE.isOut(p, v)), cheap = (p, list) => list.reduce((a, b) => CE.price(p, b) < CE.price(p, a) ? b : a);
     const rowsOf = pairs => pairs.map(([p, list]) => ({ p, list: sold(p, list) })).filter(x => x.list.length).map(x => ({ ...x, low: CE.price(x.p, cheap(x.p, x.list)) })).sort((a, b) => a.low - b.low);
-    const coversFor = q => rowsOf(D.products.filter(p => p.cover).map(p => [p, CE.fits(p, q.id).filter(v => oneSize(p, v))]));
+    const coversFor = q => rowsOf(D.products.filter(p => p.cover).map(p => [p, CE.fits(p, q.id)]));
     const suits = q => rowsOf(D.products.filter(p => !p.cover && p.category !== 'iphone').map(p => [p, p.category === 'camera' || p.category === 'cases' ? CE.fits(p, q.id) : CE.choices(p).filter(v => plugs(p, v).includes(q.conn))]));
     // Items with no plug or model in the list. With a phone chosen, memory cards and drives are left out too.
     const general = q => rowsOf(D.products.filter(p => ['charging', 'cables', 'power', 'audio', 'car', ...(q ? [] : ['storage'])].includes(p.category)).map(p => [p, CE.choices(p).filter(v => !q || !plugs(p, v).length)]));
@@ -359,7 +359,7 @@
       $('#set-empty').hidden = set.length > 0; $('#set-budget').textContent = money(s.amount);
       $('#set-total').textContent = $('#bar-total').textContent = (from ? 'From ' : '') + money(t);
       $('#left-label').textContent = n < 0 ? 'Over your budget' : 'Left from your budget'; $('#set-left').textContent = `${from && n ? n < 0 ? 'At least ' : 'Up to ' : ''}${money(Math.abs(n))}`; $('#set-left').parentElement.classList.toggle('over', n < 0);
-      $('#bar-left').textContent = n < 0 ? `${money(-n)} over` : `${from && n ? 'Up to ' : ''}${money(n)} left`; $('#bar-left').classList.toggle('over', n < 0);
+      $('#bar-left').textContent = n < 0 ? `${from ? 'At least ' : ''}${money(-n)} over` : `${from && n ? 'Up to ' : ''}${money(n)} left`; $('#bar-left').classList.toggle('over', n < 0);
       $('#set-from').hidden = !from; $('#set-add').disabled = !set.length; $('#set-done').hidden = true; $('#set-add').hidden = false; $('#bar').hidden = !set.length;
       save();
     }

@@ -26,7 +26,7 @@ The private files stay in the folder above `website`: `cellexpress-pos-phones.cs
 A phone whose condition is not set stays off. To add it, write Used or Brand New and `include` in the list and repeat the steps. When the shop has the same choice at several prices, the site shows From and the lowest price.
 
 ## Shop by budget
-`budget.html` works from the same catalogue. Covers come from products with `cover: true` whose choice names the phone in `fits`. Lens guards also need `fits`. Cables and earphones match by `conn`. A cover the shop lists for "17 Pro / 17 Pro Max" together is not offered as a match, because the two sizes differ. The quick amounts and the slider follow the phone prices at each build. The amount stays in the browser tab.
+`budget.html` works from the same catalogue. Covers come from products with `cover: true` whose choice names the phone in `fits`. Lens guards also need `fits`. Cables and earphones match by `conn`. A cover the shop lists for "17 Pro / 17 Pro Max" together is not offered as a match, here or under "Which iPhone do you have?", because the two sizes differ. Both places use `CE.fits` in `src/js/store.js`. The quick amounts and the slider follow the phone prices at each build. The amount stays in the browser tab.
 
 ## Technology and why
 Plain HTML, CSS and JavaScript, built from one data file. It is fast, easy for search engines to read, cheap to host and not tied to one company. The bag and checkout already work in the browser.

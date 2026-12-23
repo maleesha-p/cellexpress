@@ -31,7 +31,9 @@
   const image = (p, v) => `assets/img/${p.id}_${picture(p, v)}_pair-s.webp`;
   const stage = (p, v) => (values(p, v) || []).find(x => x.stage)?.stage || p.art.stage;
   // The choices that fit one iPhone, taken only from the model names in the shop's own list
-  const fits = (p, phone) => choices(p).filter(v => values(p, v).some(x => x.fits?.includes(phone)));
+  // One cover cannot fit both a Pro and a Pro Max, so a cover listed for both sizes is no match until the shop says which
+  const twoSizes = (p, x) => p.cover && x.name.includes(' / ') && x.name.includes('Pro Max');
+  const fits = (p, phone) => choices(p).filter(v => values(p, v).some(x => x.fits?.includes(phone) && !twoSizes(p, x)));
 
   // KOKO: cash price plus the surcharge, in equal instalments. Both settings are in config.json. For information only.
   const koko = n => { const { instalments: k, surchargePercent: s } = D.config.koko, cents = Math.round(n * (100 + s) / k); return `${money(cents % 100 ? cents / 100 : Math.round(cents / 100))} x ${k}`; };

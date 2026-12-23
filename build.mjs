@@ -29,7 +29,7 @@ const pic = (p, view = 'pair', o = {}) => { const s = o.sw || CE.picture(p, firs
   return `<img ${o.id ? `id="${o.id}" ` : ''}src="${b}-s.webp" srcset="${b}-s.webp ${a}w, ${b}.webp ${z}w" sizes="${o.sizes || '(max-width:700px) 50vw, 25vw'}" width="${z}" height="${z}" alt="${o.alt === '' ? '' : e(`Illustration of ${p.name}${c ? ' in ' + c.name : ''}`)}" data-sw="${s}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
 const stageOf = p => CE.stage(p, first(p));
 const conditions = p => p.options.find(o => o.name === 'Condition')?.values.map(v => v.name) || [];
-const fitsOf = p => [...new Set([...p.options.flatMap(o => o.values.flatMap(v => v.fits || [])), ...(['cases', 'camera'].includes(p.category) && /Galaxy|Pixel/.test(p.name + p.options.map(o => o.values.map(v => v.name)).join()) ? ['other'] : [])])];
+const fitsOf = p => [...new Set([...devices.map(d => d.id).filter(d => CE.fits(p, d).length), ...(['cases', 'camera'].includes(p.category) && /Galaxy|Pixel/.test(p.name + p.options.map(o => o.values.map(v => v.name)).join()) ? ['other'] : [])])];
 const deviceOptions = devices.map(d => `<option value="${d.id}">${d.name}</option>`).join('') + '<option value="other">Samsung or Pixel</option>';
 const anyStock = p => choices(p).some(v => !isOut(p, v));
 const wait = t => `<span class="wait">${t}</span>`;
