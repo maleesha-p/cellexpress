@@ -40,7 +40,7 @@ const intl = n => n.replace(/\D/g, '').replace(/^0/, '94'); // 070 389 3033 beco
 const tel = cfg.phone ? `tel:+${intl(cfg.phone)}` : null;
 const waLink = (n, t = '') => `https://wa.me/${intl(n)}${t && '?text=' + encodeURIComponent(t)}`, hello = `Hello ${cfg.name}, I have a question.`;
 const out = 'target="_blank" rel="noopener"';
-const NAV = [['shop.html?category=iphone', 'iPhone'], ['shop.html?category=charging', 'Charging'], ['shop.html?category=audio', 'Audio'], ['shop.html?category=cases', 'Cases'], ['compare.html', 'Compare'], ['store.html', 'Store']];
+const NAV = [['shop.html?category=iphone', 'iPhone'], ['shop.html?category=charging', 'Charging'], ['shop.html?category=audio', 'Audio'], ['shop.html?category=cases', 'Cases'], ['budget.html', 'Budget'], ['compare.html', 'Compare'], ['store.html', 'Store']];
 function layout({ file, name, title, desc, body, ld, attrs = '' }) {
   const here = cfg.siteUrl ? new URL(file === 'index.html' ? '' : file, cfg.siteUrl).href : null;
   return `<!doctype html>
@@ -76,7 +76,7 @@ ${body}
 <footer class="foot">
 <div class="foot-in">
 <img class="foot-logo" src="assets/brand/logo-white.png" width="720" height="422" alt="${cfg.name}. ${cfg.tagline}" loading="lazy">
-<nav aria-label="Shop"><h2>Shop</h2><a href="shop.html">All products</a>${categories.map(c => `<a href="shop.html?category=${c.id}">${c.name}</a>`).join('')}<a href="compare.html">Compare iPhone</a></nav>
+<nav aria-label="Shop"><h2>Shop</h2><a href="shop.html">All products</a>${categories.map(c => `<a href="shop.html?category=${c.id}">${c.name}</a>`).join('')}<a href="budget.html">Shop by budget</a><a href="compare.html">Compare iPhone</a></nav>
 <nav aria-label="Help"><h2>Help</h2><a href="store.html">Store and contact</a><a href="delivery.html">Delivery</a><a href="returns.html">Returns</a><a href="warranty.html">Warranty</a><a href="privacy.html">Privacy</a></nav>
 ${address ? `<div class="foot-shop"><h2>Visit</h2><p>${e(cfg.address.street)}<br>${e(cfg.address.city)} ${e(cfg.address.postcode)}</p><p>${e(cfg.hours).replace(', ', '<br>')}</p><a href="${tel}">${e(cfg.phone)}</a>${cfg.whatsapp ? `<a href="${waLink(cfg.whatsapp, hello)}" ${out}>${e(cfg.whatsapp)} (WhatsApp)</a>` : ''}<a href="mailto:${e(cfg.email)}">${e(cfg.email)}</a>${cfg.instagram ? `<a href="${e(cfg.instagram)}" ${out}>Instagram</a>` : ''}</div>` : ''}
 </div>
@@ -97,6 +97,10 @@ const card = (p, i = 0, big = false, r = 'pic', q = '') => `<a data-r="${r}" cla
 const pages = {};
 const add = (file, o) => { pages[file] = layout({ file, name: o.name || file.replace('.html', ''), ...o }); };
 
+// Budget amounts to tap: the cheapest and dearest phone in stock and three in between, rounded up to Rs 5,000
+const phonePrices = phones.flatMap(p => choices(p).filter(v => !isOut(p, v)).map(v => CE.price(p, v))).sort((a, b) => a - b), up = (n, k = 5000) => Math.ceil(n / k) * k;
+const quick = [...new Set([0, .2, .5, .8, 1].map(q => up(phonePrices[Math.round(q * (phonePrices.length - 1))])))];
+
 // Home
 {
   const h = byId[HERO], hv = first(h), lineup = phones.slice(0, 6);
@@ -113,6 +117,7 @@ const add = (file, o) => { pages[file] = layout({ file, name: o.name || file.rep
 </div></section>
 <section class="lineup" aria-labelledby="lineup-h"><div class="wrap split" data-r="rise"><h2 id="lineup-h">Newest models first.</h2><a class="more" href="shop.html?category=iphone">See all ${phones.length} models ${arrow}</a><a class="more" href="compare.html">Compare them ${arrow}</a></div>
 <ul data-r="models" class="models" aria-label="iPhone models">${lineup.map(p => `<li style="--h:${p.art.h ? (p.art.h / 16.34).toFixed(3) : 1}"><a href="product-${p.id}.html"><span class="model-img">${pic(p, 'pair', { alt: '', sizes: '240px' })}</span><strong>${p.name}</strong><span>${p.specs.Display.split(' ')[0]}</span><span>${conditions(p).join(' or ')}</span></a></li>`).join('')}</ul></section>
+<section class="wrap block budget-home" aria-labelledby="budget-h" data-r="rise"><div><h2 id="budget-h">What is your budget?</h2><p class="lead">See the phones at or under it, then covers and accessories for what is left.</p></div><form id="budget-home" action="budget.html" novalidate><label for="amount-home">Your budget in rupees</label><div class="amount"><span aria-hidden="true">Rs</span><input id="amount-home" inputmode="numeric" autocomplete="off" aria-describedby="home-error"><button class="button" type="submit">See phones</button></div><p id="home-error" class="error" role="alert" hidden></p></form></section>
 <section class="tiles" aria-label="iPhone">${tile('iphone-air', 'pair', 'a', 'cloud-white')}${tile('iphone-16', 'detail', 'b crop', 'pink')}${tile('iphone-13-pro', 'detail', 'c crop', 'sierra-blue')}${tile('iphone-14-pro', 'pair', 'd', 'deep-purple')}</section>
 <section class="wrap block" aria-labelledby="now-h"><div class="split" data-r="rise"><h2 id="now-h">Accessories</h2><a class="more" href="shop.html">See all products ${arrow}</a></div><div class="featured">${feat.map((p, i) => card(p, i, i === 0, 'card')).join('')}</div></section>
 <section class="wrap block" aria-labelledby="cat-h"><h2 id="cat-h" class="sr">Categories</h2><form class="device-pick" action="shop.html" data-r="rise"><input type="hidden" name="category" value="cases"><label for="device-home">Which iPhone do you have?</label><select id="device-home" name="for">${deviceOptions}</select><button class="button" type="submit">See what fits</button></form><ul class="cats">${[['cases', 'silicone-case'], ['charging', 'anker-zolo-20w-charger'], ['audio', 'original-earpods']].map(([c, id]) => { const k = categories.find(x => x.id === c); return `<li data-r="row"><a href="shop.html?category=${c}"><strong>${k.name}</strong><span>${k.blurb}</span>${pic(byId[id], 'pair', { alt: '', sizes: '180px' })}</a></li>`; }).join('')}</ul></section>
@@ -140,6 +145,22 @@ add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhones, ca
 <label class="sort">Sort <select name="sort"><option value="featured">Shop order</option><option value="low">Price, low to high</option><option value="high">Price, high to low</option><option value="name">Name</option></select></label></div></form>
 <div class="wrap"><p id="result-count" class="count" role="status">${products.length} products</p><h2 class="sr">Products</h2><div id="grid" class="grid">${products.map((p, i) => card(p, i)).join('')}</div>
 <div id="none" class="none" hidden><p>No product matches. Try another word or category.</p><button class="button quiet" type="button" id="clear">Clear filters</button></div></div>` });
+
+// Shop by budget. The lists are filled in by app.js.
+{
+  const part = (id, h) => `<section id="${id}" class="set-part" aria-labelledby="${id}-h" hidden><h2 id="${id}-h">${h}</h2><p class="hint"></p><p class="note"></p><ul class="items"></ul><div class="actions"><button type="button" class="button quiet show-all" hidden>Show more</button><button type="button" class="text-button show-over" hidden>Show what goes over my budget</button></div></section>`;
+  add('budget.html', { name: 'budget', title: `Shop by budget | ${cfg.name}`, desc: 'Enter your budget in rupees. See Used and Brand New iPhones at or under it, back covers that fit, and accessories.', body: `
+<div class="wrap page-head"><h1>Shop by budget</h1><p>One amount for the phone, the cover and the accessories.</p></div>
+<form id="budget" class="wrap budget" novalidate><div><label for="amount">Your budget in rupees</label><div class="amount"><span aria-hidden="true">Rs</span><input id="amount" inputmode="numeric" autocomplete="off" aria-describedby="amount-error"><button class="button" type="submit">Show phones</button></div><p id="amount-error" class="error" role="alert" hidden></p></div>
+<div><input type="range" id="slide" min="${Math.floor(phonePrices[0] / 5000) * 5000}" max="${up(phonePrices.at(-1) + 25000)}" step="5000" value="${quick[2]}" aria-label="Budget slider"><div class="quick" role="group" aria-label="Quick amounts">${quick.map(n => `<button type="button" data-amount="${n}">${CE.money(n)}</button>`).join('')}</div></div></form>
+<noscript><p class="wrap">This page needs JavaScript. You can see every phone and price in the <a href="shop.html">shop</a>.</p></noscript>
+<div id="result" class="wrap two set-page" hidden><div>
+<section aria-labelledby="phones-h"><h2 id="phones-h">Choose a phone</h2><fieldset id="conditions" class="chips"><legend class="sr">Condition</legend>${[['', 'All'], ['Used', 'Used'], ['Brand New', 'Brand New']].map(([v, t], i) => `<label><input type="radio" name="condition" value="${v}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}</fieldset><p id="phone-count" class="count"></p>
+<div id="phones" class="phones" role="radiogroup" aria-labelledby="phones-h"></div><div class="actions"><button type="button" class="button quiet" id="phones-more" hidden>Show more phones</button><button type="button" class="button" id="use-low" hidden>Use the lowest price</button><button type="button" class="button quiet" id="any" hidden>Show Used and Brand New</button></div></section>
+${part('covers', 'Back covers')}${part('suits', 'Accessories')}${part('general', 'General accessories')}</div>
+<aside class="summary" id="set" aria-labelledby="set-h" tabindex="-1"><h2 id="set-h">Your set</h2><p id="set-empty">Nothing chosen yet.</p><ul id="set-list"></ul><dl><div><dt>Your budget</dt><dd id="set-budget"></dd></div><div><dt>Total</dt><dd id="set-total"></dd></div><div class="set-left"><dt id="left-label"></dt><dd id="set-left"></dd></div></dl><p id="set-from" class="hint" hidden>From is the lowest price. The shop confirms the exact item and price on WhatsApp.</p><button type="button" class="button" id="set-add">Add all to bag</button><div id="set-done" hidden><p></p><div class="actions"><a class="button" href="checkout.html">Go to checkout</a><a class="button quiet" href="cart.html">View bag</a></div></div><p class="hint">Cash prices. Delivery is not included, and the shop confirms the fee.</p></aside></div>
+<p id="bar" class="bar" hidden><span><strong id="bar-total"></strong> <span id="bar-left"></span></span><a class="button" href="#set">Your set</a></p>` });
+}
 
 // Products
 for (const p of products) {
@@ -210,12 +231,12 @@ const policy = (f, t, d, q) => add(f + '.html', { name: 'policy', title: `${t} |
 policy('delivery', 'Delivery and pickup', 'How orders reach you, and how to collect one.', [['Where do you deliver?', 'Island-wide, across Sri Lanka.'], 'How much is delivery?', 'How long does it take?', address ? ['How do I collect from the store?', `Choose Store pickup at checkout, then collect from ${e(address)}. We are open ${e(cfg.hours)}.`] : 'How do I collect from the store?']);
 policy('returns', 'Returns', 'What to do if something is not right.', ['Which items can be returned?', 'How many days do I have?', 'What condition must the item be in?', 'How are refunds paid?']);
 policy('warranty', 'Warranty', 'What is covered, for how long, and how to claim.', ['Which products have a warranty?', 'How long does it last, and who provides it?', 'What is not covered?', 'How do I make a claim?']);
-policy('privacy', 'Privacy', 'What happens to the details you give us.', [['What do we collect, and why?', 'Your name, phone number, delivery address and note, so the shop can prepare your order. They stay in this browser tab until you send them.'], ['Who gets my details?', 'They go to the shop through WhatsApp when you send the message. WhatsApp handles the message under its own terms. This website does not keep a copy.'], 'How can you ask us to delete your details?']);
+policy('privacy', 'Privacy', 'What happens to the details you give us.', [['What do we collect, and why?', 'Your name, phone number, delivery address and note, so the shop can prepare your order. They stay in this browser tab until you send them. A budget you type stays in this tab too, and is not sent.'], ['Who gets my details?', 'They go to the shop through WhatsApp when you send the message. WhatsApp handles the message under its own terms. This website does not keep a copy.'], 'How can you ask us to delete your details?']);
 
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith('.html') && !pages[f]) fs.unlinkSync(path.join(OUT, f)); // pages of removed products
 for (const [f, h] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, f), h);
-const slim = products.map(({ id, name, brand, category, options, variants, art, ask, conn }) => ({ id, name, brand, category, options: options.map(o => ({ ...o, values: o.values.map(({ art, ...v }) => v) })), variants, art: { stage: art.stage }, ask, conn }));
+const slim = products.map(({ id, name, brand, category, options, variants, art, ask, conn, cover }) => ({ id, name, brand, category, options: options.map(o => ({ ...o, values: o.values.map(({ art, ...v }) => v) })), variants, art: { stage: art.stage }, ask, conn, cover }));
 const { note, ...pub } = cfg; if (cfg.whatsapp) pub.whatsapp = intl(cfg.whatsapp);
 fs.writeFileSync(path.join(OUT, 'data.js'), '// Made by build.mjs. Edit src/data instead.\nglobalThis.CE_DATA=' + JSON.stringify({ config: pub, categories, devices, products: slim }) + ';\n');
 for (const f of ['motion.js', 'store.js', 'app.js']) fs.copyFileSync(path.join(SRC, 'js', f), path.join(OUT, f));

@@ -7,7 +7,7 @@ const hidden=()=>[...document.querySelectorAll('main h1,main h2,main h3,main p,m
 const open=async(f,set=async()=>{},o={})=>{const c=await b.createBrowserContext(),p=await c.newPage();await p.setViewport({width:o.w||1280,height:o.h||800});await set(p);const a=await p.goto(`${url}/${f}`,{waitUntil:'load'});if(!a.ok())throw Error(f+' did not load');return p},done=p=>p.browserContext().close();
 const block=(...names)=>async p=>{await p.setRequestInterception(true);p.on('request',r=>names.some(x=>r.url().endsWith('/'+x))?r.abort():r.continue())};
 const scroll=async p=>{await p.evaluate(async()=>{for(let y=0;y<=document.body.scrollHeight;y+=250){scrollTo(0,y);await new Promise(r=>setTimeout(r,30))}});await wait(1300)};
-const pages=['index.html','shop.html','store.html','product-iphone-17-pro-max.html','compare.html','delivery.html'];
+const pages=['index.html','shop.html','store.html','product-iphone-17-pro-max.html','compare.html','budget.html','delivery.html'];
 await Promise.all([
  (async()=>{for(const f of pages){const p=await open(f,q=>q.setJavaScriptEnabled(false));is('JavaScript off '+f,await p.evaluate(hidden),0);await done(p)}})(),
  (async()=>{for(const f of pages){const p=await open(f,q=>q.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]));is('reduced motion '+f,[await p.evaluate(hidden),await p.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').length)],[0,0]);await done(p)}})(),

@@ -1,6 +1,6 @@
 # CellExpress website
 
-Preview of the CellExpress online shop: home, shop, product, compare, bag and checkout pages. Plain HTML, CSS and JavaScript.
+Preview of the CellExpress online shop: home, shop, budget, product, compare, bag and checkout pages. Plain HTML, CSS and JavaScript.
 
 **This is a preview.** Products, conditions and cash prices come from the shop's own stock list. The delivery fee, returns and warranty terms are not confirmed yet, and the site says so. There is no online payment: checkout opens WhatsApp with the order typed in and the customer presses send. The KOKO line on product pages is for information only. Product pictures are illustrations.
 
@@ -28,6 +28,7 @@ Run `npm install` in `tools` first. Chrome must be installed.
 - `node tools/test-pages.mjs 390` (any width, and a height such as `844 390`) checks every page
 - `node tools/test-motion.mjs` checks the scroll motion, print, and the page without scripts
 - `node tools/test-shop.mjs browse` (also `cart`, `checkout`) clicks through the shop
+- `node tools/test-budget.mjs amounts` (also `fit`, `order`) checks the budget page. `fit` compares the covers for every phone with the shop's list and needs the private lists
 
 Some tools need private files that are not included here and are never committed. `tools/import-stock.mjs` and `tools/check-catalog.mjs` need the shop's stock lists, and `tools/logo.mjs` needs the original logo files. They look in the folder above this one.
 

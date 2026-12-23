@@ -228,4 +228,158 @@
     $('#wa-copy').addEventListener('click', e => { $('#again details').open = true; copy($('#wa-text'), e.target); });
     $('#wa-empty').addEventListener('click', () => { opened = ''; save(); bag.clear(); say('Your bag is empty.'); });
   }
+
+  // Budget amounts. "Rs 120,000", "120 000" and "120000.00" all work. Anything else gets a message.
+  const amountOf = t => { const m = /^(?:rs\.?|lkr)?\s*(\d[\d,\s]*)(?:\.\d{1,2})?(?:\/[=-])?$/i.exec(t.trim()); return m ? +m[1].replace(/\D/g, '') : 0; };
+  const wrongAmount = t => { const n = amountOf(t); return !t.trim() ? 'Enter your budget in rupees.' : !n ? 'Enter an amount in rupees with numbers only, for example 120,000.' : n > 99999999 ? 'This amount is too large. Check the number of zeros.' : ''; };
+
+  // Shop by budget: a phone at or under the amount, covers that fit it, accessories, one running total.
+  // The amount stays in this browser. From the home page it travels after the # in the address, which is never sent to a server.
+  if (page === 'budget') {
+    const KEY = 'cellexpress-budget', PAGE = 9, SOME = 6, f = $('#budget'), input = $('#amount'), slide = $('#slide');
+    const phones = D.products.filter(p => p.category === 'iphone').flatMap(p => CE.choices(p).filter(v => !CE.isOut(p, v)).map(v => ({ p, v, key: `${p.id}|${v}`, price: CE.price(p, v), condition: CE.condition(p, v) })));
+    const lowPhone = list => list.reduce((a, b) => b.price < a.price ? b : a), n0 = n => n.toLocaleString('en-US');
+    // Which connector a choice has, when the shop's list says so
+    const plugs = (p, v) => [p.conn, ...CE.values(p, v).map(x => x.conn)].filter(Boolean).join(' ').split(/[\s,]+/).filter(Boolean);
+    const PLUG = { lightning: 'Lightning', 'usb-c': 'USB-C' };
+    const model = (p, v) => CE.optionOf(p, v, 'Model')?.name || '';
+    // One cover cannot fit both a Pro and a Pro Max, so a cover listed for both sizes is not offered as a match
+    const oneSize = (p, v) => !(/Pro Max/.test(model(p, v)) && model(p, v).includes(' / '));
+    const sold = (p, list) => list.filter(v => !CE.isOut(p, v)), cheap = (p, list) => list.reduce((a, b) => CE.price(p, b) < CE.price(p, a) ? b : a);
+    const rowsOf = pairs => pairs.map(([p, list]) => ({ p, list: sold(p, list) })).filter(x => x.list.length).map(x => ({ ...x, low: CE.price(x.p, cheap(x.p, x.list)) })).sort((a, b) => a.low - b.low);
+    const coversFor = q => rowsOf(D.products.filter(p => p.cover).map(p => [p, CE.fits(p, q.id).filter(v => oneSize(p, v))]));
+    const suits = q => rowsOf(D.products.filter(p => !p.cover && p.category !== 'iphone').map(p => [p, p.category === 'camera' || p.category === 'cases' ? CE.fits(p, q.id) : CE.choices(p).filter(v => plugs(p, v).includes(q.conn))]));
+    // Items with no plug or model in the list. With a phone chosen, memory cards and drives are left out too.
+    const general = q => rowsOf(D.products.filter(p => ['charging', 'cables', 'power', 'audio', 'car', ...(q ? [] : ['storage'])].includes(p.category)).map(p => [p, CE.choices(p).filter(v => !q || !plugs(p, v).length)]));
+
+    let s = { amount: 0, condition: '', phone: '', items: [] }, limit = PAGE, boxes = [];
+    try { const o = JSON.parse(sessionStorage.getItem(KEY)); if (o && typeof o === 'object') s = { amount: +o.amount > 0 ? Math.floor(+o.amount) : 0, condition: String(o.condition || ''), phone: String(o.phone || ''), items: Array.isArray(o.items) ? o.items.filter(x => x && CE.byId[x.id] && CE.has(CE.byId[x.id], x.v) && !CE.isOut(CE.byId[x.id], x.v)) : [] }; } catch {}
+    const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+    const phone = () => phones.find(x => x.key === s.phone), priceOf = x => CE.price(CE.byId[x.id], x.v);
+    const total = () => (phone()?.price || 0) + s.items.reduce((n, x) => n + priceOf(x), 0), left = () => s.amount - total();
+    const fromAny = () => [phone() && { id: phone().p.id, v: phone().v }, ...s.items].some(x => x && CE.isFrom(CE.byId[x.id], x.v));
+    const show = (n, on) => { const was = n.hidden; n.hidden = !on; if (on && was && !calm.matches && n.animate) n.animate({ opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 420, easing: ease }); };
+
+    const error = t => { $('#amount-error').textContent = t; $('#amount-error').hidden = !t; input.setAttribute('aria-invalid', !!t); };
+    function use(n) {
+      error(''); s.amount = n; input.value = n0(n); slide.value = n; slide.setAttribute('aria-valuetext', money(n)); limit = PAGE;
+      const q = phone(); if (q && q.price > n) { s.phone = ''; s.items = s.items.filter(x => CE.byId[x.id].category !== 'cases' && CE.byId[x.id].category !== 'camera'); say(`${q.p.name} is over this budget, so it was taken out of your set.`); }
+      draw();
+    }
+    const submit = () => {
+      const n = amountOf(input.value), bad = wrongAmount(input.value);
+      if (bad) { error(bad); return false; }
+      if (n !== s.amount || $('#result').hidden) use(n); else { error(''); input.value = n0(n); } return true;
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); if (submit()) say($('#phone-count').textContent); else input.focus(); });
+    input.addEventListener('change', () => { if (input.value.trim()) submit(); });
+    slide.addEventListener('input', () => use(+slide.value));
+    $$('[data-amount]', f).forEach(b => b.addEventListener('click', () => { use(+b.dataset.amount); say($('#phone-count').textContent); }));
+
+    // Phones
+    const match = () => phones.filter(x => x.price <= s.amount && (!s.condition || x.condition === s.condition)).sort((a, b) => b.price - a.price);
+    function drawPhones() {
+      const list = match(), pool = phones.filter(x => !s.condition || x.condition === s.condition), low = lowPhone(pool), at = list.findIndex(x => x.key === s.phone);
+      if (at >= limit) limit = Math.ceil((at + 1) / PAGE) * PAGE;
+      const kind = s.condition ? s.condition + ' ' : '';
+      $('#phone-count').textContent = list.length ? `${list.length} ${kind}${list.length === 1 ? 'phone' : 'phones'} at or under ${money(s.amount)}, closest to your budget first.` : `No ${kind}phone at or under ${money(s.amount)}. The lowest ${kind}phone price today is ${CE.priceText(low.p, low.v)}, for ${low.p.name.replace(/ /g, '\u00a0')}${s.condition ? '' : ', ' + low.condition}.`;
+      $('#phones').replaceChildren(...list.slice(0, limit).map(x => {
+        const r = el('input', { type: 'radio', name: 'phone', value: x.key, checked: x.key === s.phone });
+        const img = el('img', { src: CE.image(x.p, x.v), alt: '', width: 600, height: 600, loading: 'lazy', decoding: 'async' }), pic = el('span', { className: 'thumb' }, img); pic.style.setProperty('--stage', CE.stage(x.p, x.v));
+        return el('label', { className: 'pick' }, r, pic, el('span', { className: 'pick-text' }, el('strong', { textContent: x.p.name }), el('span', { className: 'tag', textContent: x.condition }), el('span', { className: 'soft', textContent: CE.label(x.p, x.v, 'Condition') }), el('span', { className: 'pick-price', textContent: CE.priceText(x.p, x.v) })));
+      }));
+      $('#phones-more').hidden = list.length <= limit; $('#phones-more').textContent = `Show more phones (${list.length - limit})`;
+      $('#use-low').hidden = list.length > 0; $('#use-low').textContent = `Use ${money(low.price)}`; $('#use-low').dataset.amount = low.price;
+      $('#any').hidden = list.length > 0 || !s.condition || !phones.some(x => x.price <= s.amount);
+    }
+    $('#phones').addEventListener('change', e => choose(e.target.value));
+    $('#phones-more').addEventListener('click', () => { const n = limit; limit += PAGE; drawPhones(); $$('#phones input')[n]?.focus(); });
+    $('#use-low').addEventListener('click', e => { use(+e.target.dataset.amount); $('#phones input')?.focus(); });
+    const setCondition = c => { s.condition = c; limit = PAGE; $$('[name=condition]').forEach(r => { r.checked = r.value === c; }); drawPhones(); save(); say($('#phone-count').textContent); };
+    $('#conditions').addEventListener('change', e => setCondition(e.target.value));
+    $('#any').addEventListener('click', () => { setCondition(''); $('#phones input')?.focus(); });
+    function choose(key) {
+      const was = s.phone; s.phone = key; const q = phone();
+      // Keep only what also suits the new phone
+      const ok = [...coversFor(q.p), ...suits(q.p), ...general(q.p)], gone = s.items.filter(x => !ok.some(r => r.p.id === x.id && r.list.includes(x.v)));
+      s.items = s.items.filter(x => !gone.includes(x));
+      if (was.split('|')[0] !== q.p.id) build(); refresh();
+      say(`${q.p.name} chosen. ${leftText()}.${gone.length ? ` Taken out because ${gone.length === 1 ? 'it does' : 'they do'} not suit this phone: ${gone.map(x => CE.byId[x.id].name).join(', ')}.` : ''}`);
+    }
+
+    // Covers and accessories. The rows are made once per phone, then only updated, so the keyboard focus never jumps.
+    function box(id, rows, cap) {
+      const b = { id, el: $('#' + id), cap, over: false, all: false };
+      b.rows = rows.map(({ p, list, low }) => {
+        const had = s.items.find(x => x.id === p.id && list.includes(x.v)), r = { p, list, low, v: had?.v ?? cheap(p, list) };
+        const names = new Set(list.map(v => model(p, v))), text = v => CE.label(p, v, names.size === 1 && p.options.length > 1 ? 'Model' : '');
+        r.img = el('img', { alt: '', width: 600, height: 600, loading: 'lazy', decoding: 'async' }); r.pic = el('span', { className: 'thumb' }, r.img);
+        r.pick = list.length > 1 ? el('select', { ariaLabel: `Choice for ${p.name}` }, ...list.map(v => el('option', { value: v, textContent: text(v) + (new Set(list.map(x => CE.price(p, x))).size > 1 ? `, ${CE.priceText(p, v)}` : '') }))) : text(list[0]) ? el('p', { className: 'soft', textContent: text(list[0]) }) : null;
+        if (list.length > 1) { r.pick.value = r.v; r.pick.addEventListener('change', () => { const old = s.items.find(x => x.id === p.id); r.v = r.pick.value; if (old) old.v = r.v; refresh(); if (old) say(`${leftText()}.`); }); }
+        r.listed = el('p', { className: 'soft' }); r.price = el('p', { className: 'item-price' }); r.over = el('p', { className: 'over' });
+        r.button = el('button', { type: 'button', className: 'button quiet' }); r.button.addEventListener('click', () => { const i = s.items.findIndex(x => x.id === p.id); if (i < 0) s.items.push({ id: p.id, v: r.v }); else s.items.splice(i, 1); refresh(); say(`${p.name} ${i < 0 ? 'added to' : 'taken out of'} your set. ${leftText()}.`); });
+        r.el = el('li', { className: 'item', id: 'item-' + p.id }, r.pic, el('div', { className: 'item-text' }, el('h3', { textContent: p.name }), r.pick, r.listed), el('div', { className: 'item-end' }, r.price, r.over), r.button);
+        return r;
+      });
+      $('ul', b.el).replaceChildren(...b.rows.map(r => r.el));
+      $('.show-over', b.el).onclick = () => { b.over = !b.over; refresh(); };
+      $('.show-all', b.el).onclick = () => { b.all = true; const next = b.rows.find(r => r.el.hidden && r.low <= left()); refresh(); next?.button.focus(); };
+      return b;
+    }
+    function build() {
+      const q = phone()?.p;
+      boxes = [box('covers', q ? coversFor(q) : [], Infinity), box('suits', q ? suits(q) : [], Infinity), box('general', general(q), SOME)];
+      if (q) { $('#covers h2').textContent = `Back covers for ${q.name}`; $('#suits h2').textContent = `Accessories for ${q.name}`; $('#suits .hint').textContent = `Lens guards listed for this model, and items with the ${PLUG[q.conn]} connector it uses.`; }
+      $('#general .hint').textContent = q ? 'Not made for one model. If you are not sure it suits your phone, ask us.' : 'These do not need a phone from this page. For cables, check the connector on your phone.';
+    }
+    const leftText = () => { const n = left(), from = fromAny(); return n < 0 ? `${from ? 'At least ' : ''}${money(-n)} over your budget` : `${from && n ? 'Up to ' : ''}${money(n)} left from your budget`; };
+    function refresh() {
+      const q = phone(), n = left(), room = Math.max(0, n), t = total(), none = !match().length;
+      for (const b of boxes) {
+        let shown = 0, more = 0, over = 0;
+        for (const r of b.rows) {
+          const on = s.items.some(x => x.id === r.p.id), price = CE.price(r.p, r.v), fit = r.low <= room; let vis = on || fit || b.over;
+          if (!on && fit) { if (shown >= b.cap && !b.all) { vis = false; more++; } else shown++; } if (!on && !fit) over++;
+          r.el.hidden = !vis; r.el.classList.toggle('on', on);
+          const src = CE.image(r.p, r.v); if (r.img.getAttribute('src') !== src) r.img.src = src; r.pic.style.setProperty('--stage', CE.stage(r.p, r.v));
+          r.price.textContent = CE.priceText(r.p, r.v); r.over.hidden = on || price <= room; r.over.textContent = `${money(price - room)} over`;
+          const m = model(r.p, r.v); r.listed.hidden = !q || !m || m === q.p.name || b.id === 'general' || r.pick?.tagName === 'P' && r.pick.textContent.includes(m); r.listed.textContent = `Listed for ${m}`;
+          r.button.textContent = on ? 'Take out' : 'Add to set'; r.button.setAttribute('aria-label', `${on ? 'Take out' : 'Add to set'}: ${r.p.name}`); r.button.classList.toggle('quiet', on);
+        }
+        const low = b.rows.length ? Math.min(...b.rows.filter(r => !s.items.some(x => x.id === r.p.id)).map(r => r.low)) : 0, what = b.id === 'covers' ? 'cover' : 'accessory', many = k => k === 1 ? what : what === 'cover' ? 'covers' : 'accessories';
+        const note = $('.note', b.el), toggle = $('.show-over', b.el), all = $('.show-all', b.el);
+        note.textContent = !b.rows.length ? `Our list has no ${what} made for this phone today. Ask us on WhatsApp.` : shown || more || !over ? '' : `${n > 0 ? `You have ${money(n)} left. The lowest price here is ${money(low)}` : `Your budget is used up. The lowest price here is ${money(low)}`}, so nothing${s.items.length ? ' more' : ''} here fits your budget. You can still look.`;
+        note.hidden = !note.textContent; toggle.hidden = !over; toggle.textContent = b.over ? 'Hide what goes over my budget' : `Show ${over} ${many(over)} over my budget`; toggle.setAttribute('aria-expanded', b.over);
+        all.hidden = !more; all.textContent = `Show ${more} more`;
+        show(b.el, b.id === 'general' ? !!q || none : !!q);
+      }
+      // The set
+      const set = [q && { p: q.p, v: q.v }, ...s.items.map(x => ({ p: CE.byId[x.id], v: x.v }))].filter(Boolean), from = fromAny();
+      $('#set-list').replaceChildren(...set.map(x => el('li', {}, el('span', {}, x.p.name, el('small', { textContent: [CE.condition(x.p, x.v), CE.label(x.p, x.v, 'Condition')].filter(Boolean).join(', ') })), el('span', { textContent: CE.priceText(x.p, x.v) }))));
+      $('#set-empty').hidden = set.length > 0; $('#set-budget').textContent = money(s.amount);
+      $('#set-total').textContent = $('#bar-total').textContent = (from ? 'From ' : '') + money(t);
+      $('#left-label').textContent = n < 0 ? 'Over your budget' : 'Left from your budget'; $('#set-left').textContent = `${from && n ? n < 0 ? 'At least ' : 'Up to ' : ''}${money(Math.abs(n))}`; $('#set-left').parentElement.classList.toggle('over', n < 0);
+      $('#bar-left').textContent = n < 0 ? `${money(-n)} over` : `${from && n ? 'Up to ' : ''}${money(n)} left`; $('#bar-left').classList.toggle('over', n < 0);
+      $('#set-from').hidden = !from; $('#set-add').disabled = !set.length; $('#set-done').hidden = true; $('#set-add').hidden = false; $('#bar').hidden = !set.length;
+      save();
+    }
+    $('#set-add').addEventListener('click', () => {
+      const have = bag.lines(), set = [phone() && { id: phone().p.id, v: phone().v }, ...s.items].filter(Boolean), fresh = set.filter(x => !have.some(l => l.id === x.id && l.v === x.v && !l.note));
+      const done = fresh.filter(x => bag.add(x.id, x.v)).length, was = set.length - fresh.length, extra = bag.lines().length - set.length, things = k => `${k} ${k === 1 ? 'item' : 'items'}`;
+      const t = [done ? `${things(done)} added to your bag.` : '', was ? `${things(was)} already in your bag.` : '', extra > 0 ? `Your bag also has ${things(extra)} from before, so its total is different.` : ''].filter(Boolean).join(' ');
+      $('#set-done p').textContent = t; $('#set-add').hidden = true; show($('#set-done'), true); $('#set-done a').focus(); say(t);
+    });
+    function draw() { build(); drawPhones(); show($('#result'), true); refresh(); }
+
+    const sent = /^#(\d{1,8})$/.exec(location.hash); if (sent) history.replaceState(null, '', location.pathname);
+    $$('[name=condition]').forEach(r => { r.checked = r.value === s.condition; });
+    if (sent && +sent[1] > 0) use(+sent[1]); else if (s.amount) use(s.amount);
+  }
+
+  // Home: the amount goes to the budget page after the #
+  if (page === 'home') $('#budget-home').addEventListener('submit', e => {
+    e.preventDefault(); const bad = wrongAmount($('#amount-home').value);
+    $('#home-error').textContent = bad; $('#home-error').hidden = !bad; $('#amount-home').setAttribute('aria-invalid', !!bad);
+    if (bad) $('#amount-home').focus(); else location.href = `budget.html#${amountOf($('#amount-home').value)}`;
+  });
 })();

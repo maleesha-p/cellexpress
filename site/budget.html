@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shop by budget | CellExpress</title>
+<meta name="description" content="Enter your budget in rupees. See Used and Brand New iPhones at or under it, back covers that fit, and accessories.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Shop by budget | CellExpress"><meta property="og:description" content="Enter your budget in rupees. See Used and Brand New iPhones at or under it, back covers that fit, and accessories."><meta property="og:type" content="website">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="assets/brand/favicon.png" type="image/png">
+<script>/* Scroll motion is on only when it can work. If motion.js does not start, everything shows. */
+(function(d){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;d.classList.add('anim');setTimeout(function(){if(!window.CE_MOTION)d.classList.remove('anim')},1500)})(document.documentElement)</script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="budget">
+<a class="skip" href="#main">Skip to content</a>
+<p class="notice">Preview. The shop has not approved this website yet.</p>
+<header class="head">
+<a class="mark" href="index.html" aria-label="CellExpress, home"><img src="assets/brand/mark-black.png" width="160" height="106" alt=""></a>
+<button id="menu-button" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav" aria-label="Main"><a href="shop.html?category=iphone">iPhone</a><a href="shop.html?category=charging">Charging</a><a href="shop.html?category=audio">Audio</a><a href="shop.html?category=cases">Cases</a><a href="budget.html" aria-current="page">Budget</a><a href="compare.html">Compare</a><a href="store.html">Store</a></nav>
+<a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a>
+</header>
+<main id="main" tabindex="-1">
+<div class="wrap page-head"><h1>Shop by budget</h1><p>One amount for the phone, the cover and the accessories.</p></div>
+<form id="budget" class="wrap budget" novalidate><div><label for="amount">Your budget in rupees</label><div class="amount"><span aria-hidden="true">Rs</span><input id="amount" inputmode="numeric" autocomplete="off" aria-describedby="amount-error"><button class="button" type="submit">Show phones</button></div><p id="amount-error" class="error" role="alert" hidden></p></div>
+<div><input type="range" id="slide" min="20000" max="400000" step="5000" value="110000" aria-label="Budget slider"><div class="quick" role="group" aria-label="Quick amounts"><button type="button" data-amount="25000">Rs 25,000</button><button type="button" data-amount="85000">Rs 85,000</button><button type="button" data-amount="110000">Rs 110,000</button><button type="button" data-amount="195000">Rs 195,000</button><button type="button" data-amount="375000">Rs 375,000</button></div></div></form>
+<noscript><p class="wrap">This page needs JavaScript. You can see every phone and price in the <a href="shop.html">shop</a>.</p></noscript>
+<div id="result" class="wrap two set-page" hidden><div>
+<section aria-labelledby="phones-h"><h2 id="phones-h">Choose a phone</h2><fieldset id="conditions" class="chips"><legend class="sr">Condition</legend><label><input type="radio" name="condition" value="" checked><span>All</span></label><label><input type="radio" name="condition" value="Used"><span>Used</span></label><label><input type="radio" name="condition" value="Brand New"><span>Brand New</span></label></fieldset><p id="phone-count" class="count"></p>
+<div id="phones" class="phones" role="radiogroup" aria-labelledby="phones-h"></div><div class="actions"><button type="button" class="button quiet" id="phones-more" hidden>Show more phones</button><button type="button" class="button" id="use-low" hidden>Use the lowest price</button><button type="button" class="button quiet" id="any" hidden>Show Used and Brand New</button></div></section>
+<section id="covers" class="set-part" aria-labelledby="covers-h" hidden><h2 id="covers-h">Back covers</h2><p class="hint"></p><p class="note"></p><ul class="items"></ul><div class="actions"><button type="button" class="button quiet show-all" hidden>Show more</button><button type="button" class="text-button show-over" hidden>Show what goes over my budget</button></div></section><section id="suits" class="set-part" aria-labelledby="suits-h" hidden><h2 id="suits-h">Accessories</h2><p class="hint"></p><p class="note"></p><ul class="items"></ul><div class="actions"><button type="button" class="button quiet show-all" hidden>Show more</button><button type="button" class="text-button show-over" hidden>Show what goes over my budget</button></div></section><section id="general" class="set-part" aria-labelledby="general-h" hidden><h2 id="general-h">General accessories</h2><p class="hint"></p><p class="note"></p><ul class="items"></ul><div class="actions"><button type="button" class="button quiet show-all" hidden>Show more</button><button type="button" class="text-button show-over" hidden>Show what goes over my budget</button></div></section></div>
+<aside class="summary" id="set" aria-labelledby="set-h" tabindex="-1"><h2 id="set-h">Your set</h2><p id="set-empty">Nothing chosen yet.</p><ul id="set-list"></ul><dl><div><dt>Your budget</dt><dd id="set-budget"></dd></div><div><dt>Total</dt><dd id="set-total"></dd></div><div class="set-left"><dt id="left-label"></dt><dd id="set-left"></dd></div></dl><p id="set-from" class="hint" hidden>From is the lowest price. The shop confirms the exact item and price on WhatsApp.</p><button type="button" class="button" id="set-add">Add all to bag</button><div id="set-done" hidden><p></p><div class="actions"><a class="button" href="checkout.html">Go to checkout</a><a class="button quiet" href="cart.html">View bag</a></div></div><p class="hint">Cash prices. Delivery is not included, and the shop confirms the fee.</p></aside></div>
+<p id="bar" class="bar" hidden><span><strong id="bar-total"></strong> <span id="bar-left"></span></span><a class="button" href="#set">Your set</a></p>
+</main>
+<footer class="foot">
+<div class="foot-in">
+<img class="foot-logo" src="assets/brand/logo-white.png" width="720" height="422" alt="CellExpress. Everything for you" loading="lazy">
+<nav aria-label="Shop"><h2>Shop</h2><a href="shop.html">All products</a><a href="shop.html?category=iphone">iPhone</a><a href="shop.html?category=cases">Cases and straps</a><a href="shop.html?category=camera">Camera protection</a><a href="shop.html?category=charging">Charging</a><a href="shop.html?category=cables">Cables</a><a href="shop.html?category=power">Power banks</a><a href="shop.html?category=audio">Audio</a><a href="shop.html?category=storage">Storage</a><a href="shop.html?category=car">Car</a><a href="budget.html">Shop by budget</a><a href="compare.html">Compare iPhone</a></nav>
+<nav aria-label="Help"><h2>Help</h2><a href="store.html">Store and contact</a><a href="delivery.html">Delivery</a><a href="returns.html">Returns</a><a href="warranty.html">Warranty</a><a href="privacy.html">Privacy</a></nav>
+<div class="foot-shop"><h2>Visit</h2><p>71B, 743 New Kandy Rd<br>Malabe 10115</p><p>Monday to Sunday<br>9:00 AM to 7:30 PM</p><a href="tel:+94703893033">070 389 3033</a><a href="https://wa.me/94766462523?text=Hello%20CellExpress%2C%20I%20have%20a%20question." target="_blank" rel="noopener">076 646 2523 (WhatsApp)</a><a href="mailto:cellexpress.lk@gmail.com">cellexpress.lk@gmail.com</a><a href="https://www.instagram.com/cell_express.lk/" target="_blank" rel="noopener">Instagram</a></div>
+</div>
+<p class="legal">CellExpress is an independent shop. It is not an Apple Store and does not present itself as an Apple Authorised Reseller. Apple, iPhone, iPad, EarPods and Lightning are trademarks of Apple Inc. Other names belong to their owners. Product pictures are our own illustrations, not maker photos.</p>
+</footer>
+<p id="live" class="sr" role="status"></p>
+<script src="motion.js" onerror="document.documentElement.classList.remove('anim')"></script><script src="data.js"></script><script src="store.js"></script><script src="app.js"></script>
+</body>
+</html>
