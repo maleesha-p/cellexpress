@@ -28,6 +28,7 @@ Run `npm install` in `tools` first. Chrome must be installed.
 - `node tools/test-pages.mjs 390` (any width, and a height such as `844 390`) checks every page
 - `node tools/test-motion.mjs` checks the scroll motion, print, and the page without scripts
 - `node tools/test-shop.mjs browse` (also `cart`, `checkout`) clicks through the shop
+- `node tools/test-box.mjs 390` (any width) checks the box choice of used phones, from the product page to the order
 - `node tools/test-budget.mjs amounts` (also `typing`, `fit`, `order`) checks the budget page. `fit` compares the covers for every phone with the shop's list and needs the private lists
 
 Some tools need private files that are not included here and are never committed. `tools/import-stock.mjs` and `tools/check-catalog.mjs` need the shop's stock lists, and `tools/logo.mjs` needs the original logo files. They look in the folder above this one.

@@ -34,8 +34,9 @@
   $$('[data-chat]').forEach(b => b.addEventListener('click', () => whatsapp(`Hello ${D.config.name}, I have a question.`)));
   // Order messages
   const itemText = (l, i, short) => {
-    const p = CE.byId[l.id], has = CE.values(p, l.v) || [], n = i == null ? '' : `${i + 1}. `, sum = `${l.qty} x ${l.from ? 'From ' : ''}${money(l.unit)} = ${l.from ? 'From ' : ''}${money(l.unit * l.qty)}`;
-    const about = [...(short ? [CE.label(p, l.v)] : has.map((x, k) => `${p.options[k].name}: ${x.name === 'Ask the shop' ? 'please ask me' : x.name}`)), l.note && `For: ${l.note}`].filter(Boolean);
+    const p = CE.byId[l.id], mode = CE.boxMode(p, l.v), has = CE.values(p, l.v) || [], n = i == null ? '' : `${i + 1}. `, sum = `${l.qty} x ${l.from ? 'From ' : ''}${money(l.unit)} = ${l.from ? 'From ' : ''}${money(l.unit * l.qty)}`;
+    const about = [...(short ? [CE.label(p, l.v, '', l.box)] : has.map((x, k) => mode && p.options[k].name === 'Box' ? '' : `${p.options[k].name}: ${x.name === 'Ask the shop' ? 'please ask me' : x.name}`)),
+      !short && mode && `Box: ${CE.boxText(p, l.v, l.box)}${l.box ? ` (${money(D.config.fullSetBoxPrice)}, in the price below)` : ''}`, l.note && `For: ${l.note}`].filter(Boolean);
     return short ? `${n}${l.name}${about.length ? ` (${about.join(', ')})` : ''}, ${sum}` : [n + l.name, ...about, sum].join('\n');
   };
   const fromNote = lines => lines.some(l => l.from) ? 'Prices marked From: please confirm the exact item and price.' : null;
@@ -119,10 +120,19 @@
     put(CE.has(p, wanted) ? wanted : fit.length ? CE.first(p, fit) : CE.first(p));
     let view = 'pair', shown = '', timer;
     const v = () => p.options.map((o, i) => f['o' + i].value).join('+');
+    // The box choice of a used phone. It stays as picked while the colour or storage changes.
+    if (f.box) f.box.value = query.get('box') === 'full' ? 'full' : 'device';
+    const full = () => CE.boxMode(p, v()) === 'choose' && f.box.value === 'full';
     const note = () => p.ask ? f.note.value.trim().slice(0, 40) : '';
     function draw() {
-      const c = v(), out = CE.isOut(p, c), n = CE.price(p, c), i = p.options.findIndex(o => o.pic), sw = CE.picture(p, c), from = CE.isFrom(p, c), cond = CE.condition(p, c);
-      $('#price').textContent = CE.priceText(p, c); $('#koko').textContent = (from ? 'From ' : '') + CE.koko(n); $('#from-note').hidden = !from; if ($('#cond')) $('#cond').textContent = cond; $('#stock').textContent = out ? 'Out of stock' : 'In stock'; $('#stock').classList.toggle('out', out);
+      const c = v(), out = CE.isOut(p, c), box = full(), mode = CE.boxMode(p, c), n = CE.price(p, c, box), i = p.options.findIndex(o => o.pic), sw = CE.picture(p, c), from = CE.isFrom(p, c), cond = CE.condition(p, c);
+      $('#price').textContent = CE.priceText(p, c, box); $('#koko').textContent = (from ? 'From ' : '') + CE.koko(n); $('#from-note').hidden = !from; if ($('#cond')) $('#cond').textContent = cond; $('#stock').textContent = out ? 'Out of stock' : 'In stock'; $('#stock').classList.toggle('out', out);
+      if (phone) {
+        if ($('#box-pick')) { $('#box-pick').hidden = mode !== 'choose'; $('#box-name').textContent = CE.boxText(p, c, box); }
+        if ($('#box-fixed')) { $('#box-fixed').hidden = mode !== 'included'; $('#box-text').textContent = CE.boxText(p, c); }
+        // The list's own Box row is only for Brand New. If the focus was in it, it goes to the chosen condition.
+        const own = $('#box-own'); if (own) { const had = own.contains(document.activeElement); own.hidden = !!mode; if (had && mode) $('input:checked', $('#cond-pick')).focus(); }
+      }
       clearTimeout(timer); add.disabled = out; add.textContent = out ? 'Out of stock' : 'Add to bag';
       $('#wa').textContent = out ? 'Ask on WhatsApp' : 'Order on WhatsApp';
       p.options.forEach((o, k) => {
@@ -139,29 +149,29 @@
       tint($('.stage'), CE.stage(p, c));
       const key = sw + view; if (key !== shown) { if (shown || sw !== img.dataset.sw) swap(img, ...shot(p, sw, view), `Illustration of ${p.name}${i < 0 ? '' : (p.options[i].type === 'swatch' ? ' in ' : ', ') + CE.values(p, c)[i].name}`); shown = key; }
       if (phone) $$('.views img').forEach(x => { x.src = `assets/img/${p.id}_${sw}_${x.dataset.view}-s.webp`; });
-      if (p.options.length) try { history.replaceState(null, '', location.pathname + '?v=' + c); } catch {}
+      if (p.options.length) try { history.replaceState(null, '', location.pathname + '?v=' + c + (box ? '&box=full' : '')); } catch {}
     }
     f.addEventListener('change', e => {
       const k = /^o\d+$/.test(e.target.name) ? +e.target.name.slice(1) : -1; let moved = '';
       if (k >= 0) {
         const ask = v(), got = CE.closest(p, ask.split('+'), k); put(got);
-        moved = CE.values(p, got).map((x, i) => x.id === ask.split('+')[i] ? '' : `${p.options[i].name}: ${x.name}`).filter(Boolean).join(', ');
+        moved = CE.values(p, got).map((x, i) => x.id === ask.split('+')[i] || CE.boxMode(p, got) && p.options[i].name === 'Box' ? '' : `${p.options[i].name}: ${x.name}`).filter(Boolean).join(', ');
       }
       $('#changed').hidden = !moved; $('#changed').textContent = moved ? `Changed to match: ${moved}.` : '';
-      draw(); say(`${moved ? $('#changed').textContent + ' ' : ''}${CE.label(p, v())}. ${$('#price').textContent}. ${$('#stock').textContent}.`); $('#added').hidden = true; });
+      draw(); say(`${moved ? $('#changed').textContent + ' ' : ''}${CE.label(p, v(), '', full())}. ${$('#price').textContent}. ${$('#stock').textContent}.`); $('#added').hidden = true; });
     $$('.views button').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; $$('.views button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); }));
     const noteOk = () => { if (!p.ask) return true; const ok = !!note(); f.note.setAttribute('aria-invalid', !ok); $('#note-error').hidden = ok; if (!ok) f.note.focus(); return ok; };
     if (p.ask) f.note.addEventListener('input', () => { f.note.removeAttribute('aria-invalid'); $('#note-error').hidden = true; });
     f.addEventListener('submit', e => {
       e.preventDefault(); if (!noteOk()) return;
-      const before = bag.count(); if (!bag.add(p.id, v(), note())) return;
+      const before = bag.count(); if (!bag.add(p.id, v(), note(), full())) return;
       const text = bag.count() > before ? 'Added to your bag.' : `Your bag already has ${CE.MAX}, the most per item.`;
       $('#added span').textContent = text; $('#added').hidden = false; say(text);
       if (bag.count() > before) { add.textContent = 'Added'; clearTimeout(timer); timer = setTimeout(() => { add.textContent = 'Add to bag'; }, 1400); }
     });
     $('#wa').addEventListener('click', () => {
-      if (!noteOk()) return; const c = v(), l = { id: p.id, v: c, name: p.name, note: note(), qty: 1, unit: CE.price(p, c), from: CE.isFrom(p, c) };
-      whatsapp(CE.isOut(p, c) ? `Hello ${D.config.name}, when will ${p.name}${c ? ` (${CE.label(p, c)})` : ''} be back in stock?` : [`Hello ${D.config.name}, I would like to order:`, '', itemText(l), '', fromNote([l])].filter(x => x != null).join('\n').trim());
+      if (!noteOk()) return; const c = v(), box = full(), l = { id: p.id, v: c, box, name: p.name, note: note(), qty: 1, unit: CE.price(p, c, box), from: CE.isFrom(p, c) };
+      whatsapp(CE.isOut(p, c) ? `Hello ${D.config.name}, when will ${p.name}${c ? ` (${CE.label(p, c, '', box)})` : ''} be back in stock?` : [`Hello ${D.config.name}, I would like to order:`, '', itemText(l), '', fromNote([l])].filter(x => x != null).join('\n').trim());
     });
     draw();
   }
@@ -177,7 +187,7 @@
 
   const thumb = l => { const i = el('img', { src: l.p ? CE.image(l.p, l.v) : 'assets/brand/favicon.png', alt: '', width: 96, height: 96 }); const s = el('span', { className: 'thumb' }, i); if (l.p) s.style.setProperty('--stage', CE.stage(l.p, l.v)); return s; };
   const tag = x => x.condition ? el('span', { className: 'tag', textContent: x.condition }) : null, sum = x => (x.from ? 'From ' : '') + money(x.unit * x.qty);
-  const snapshot = () => bag.lines().map(({ id, v, note, qty, name, label, condition, unit, from }) => ({ id, v, note, qty, name, label, condition, unit, from }));
+  const snapshot = () => bag.lines().map(({ id, v, box, note, qty, name, label, condition, unit, from }) => ({ id, v, box, note, qty, name, label, condition, unit, from }));
 
   // Bag
   function drawCart() {
@@ -185,7 +195,7 @@
     list.replaceChildren(...l.map((x, i) => {
       const step = (d, t, off) => el('button', { type: 'button', textContent: d > 0 ? '+' : '\u2212', disabled: off, onclick() { bag.set(i, x.qty + d); drawCart(); const b = $$('.line')[i].querySelectorAll('.qty button'); (b[d > 0 ? 1 : 0].disabled ? b[d > 0 ? 0 : 1] : b[d > 0 ? 1 : 0]).focus(); say(`${x.name}, quantity ${bag.lines()[i].qty}. Total ${bag.totalText()}`); } }, );
       const minus = step(-1, '', x.qty <= 1 || !x.ok), plus = step(1, '', x.qty >= CE.MAX || !x.ok); minus.setAttribute('aria-label', `One less ${x.name}`); plus.setAttribute('aria-label', `One more ${x.name}`);
-      const title = x.p ? el('a', { href: `product-${x.id}.html${x.v ? '?v=' + x.v : ''}`, textContent: x.name }) : el('span', { textContent: x.name });
+      const title = x.p ? el('a', { href: `product-${x.id}.html${x.v ? '?v=' + x.v : ''}${x.box ? '&box=full' : ''}`, textContent: x.name }) : el('span', { textContent: x.name });
       return el('li', { className: 'line' }, thumb(x),
         el('div', { className: 'line-text' }, el('h2', {}, title), el('p', { textContent: [x.label, x.note && `For ${x.note}`].filter(Boolean).join('. ') }), tag(x), x.problem ? el('p', { className: 'error', textContent: `${x.problem}. Remove it to continue.` }) : null),
         el('div', { className: 'qty', role: 'group', ariaLabel: `Quantity of ${x.name}` }, minus, el('output', { textContent: x.qty }), plus),
@@ -291,18 +301,20 @@
     // Items with no plug or model in the list. With a phone chosen, memory cards and drives are left out too.
     const general = q => rowsOf(D.products.filter(p => ['charging', 'cables', 'power', 'audio', 'car', ...(q ? [] : ['storage'])].includes(p.category)).map(p => [p, CE.choices(p).filter(v => !q || !plugs(p, v).length)]));
 
-    let s = { amount: 0, condition: '', phone: '', items: [] }, limit = PAGE, boxes = [];
-    try { const o = JSON.parse(sessionStorage.getItem(KEY)); if (o && typeof o === 'object') s = { amount: +o.amount > 0 ? Math.floor(+o.amount) : 0, condition: String(o.condition || ''), phone: String(o.phone || ''), items: Array.isArray(o.items) ? o.items.filter(x => x && CE.byId[x.id] && CE.has(CE.byId[x.id], x.v) && !CE.isOut(CE.byId[x.id], x.v)) : [] }; } catch {}
+    let s = { amount: 0, condition: '', phone: '', box: false, items: [] }, limit = PAGE, boxes = [];
+    try { const o = JSON.parse(sessionStorage.getItem(KEY)); if (o && typeof o === 'object') s = { amount: +o.amount > 0 ? Math.floor(+o.amount) : 0, condition: String(o.condition || ''), phone: String(o.phone || ''), box: o.box === true, items: Array.isArray(o.items) ? o.items.filter(x => x && CE.byId[x.id] && CE.has(CE.byId[x.id], x.v) && !CE.isOut(CE.byId[x.id], x.v)) : [] }; } catch {}
     const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
     const phone = () => phones.find(x => x.key === s.phone), priceOf = x => CE.price(CE.byId[x.id], x.v);
-    const total = () => (phone()?.price || 0) + s.items.reduce((n, x) => n + priceOf(x), 0), left = () => s.amount - total();
+    // The phones are listed at their device only price. The box is chosen for the picked phone.
+    const boxMode = q => q ? CE.boxMode(q.p, q.v) : '', full = () => s.box && boxMode(phone()) === 'choose', phonePrice = () => { const q = phone(); return q ? CE.price(q.p, q.v, full()) : 0; };
+    const total = () => phonePrice() + s.items.reduce((n, x) => n + priceOf(x), 0), left = () => s.amount - total();
     const fromAny = () => [phone() && { id: phone().p.id, v: phone().v }, ...s.items].some(x => x && CE.isFrom(CE.byId[x.id], x.v));
     const show = (n, on) => { const was = n.hidden; n.hidden = !on; if (on && was && !calm.matches && n.animate) n.animate({ opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 420, easing: ease }); };
 
     const error = t => { $('#amount-error').textContent = t; $('#amount-error').hidden = !t; input.setAttribute('aria-invalid', !!t); };
     function use(n) {
       error(''); s.amount = n; input.value = n0(n); slide.value = n; slide.setAttribute('aria-valuetext', money(n)); limit = PAGE;
-      const q = phone(); if (q && q.price > n) { s.phone = ''; s.items = s.items.filter(x => CE.byId[x.id].category !== 'cases' && CE.byId[x.id].category !== 'camera'); say(`${q.p.name} is over this budget, so it was taken out of your set.`); }
+      const q = phone(); if (q && q.price > n) { s.phone = ''; s.box = false; s.items = s.items.filter(x => CE.byId[x.id].category !== 'cases' && CE.byId[x.id].category !== 'camera'); say(`${q.p.name} is over this budget, so it was taken out of your set.`); }
       draw();
     }
     const submit = () => {
@@ -339,13 +351,16 @@
     $('#conditions').addEventListener('change', e => setCondition(e.target.value));
     $('#any').addEventListener('click', () => { setCondition(''); $('#phones input')?.focus(); });
     function choose(key) {
-      const was = s.phone; s.phone = key; const q = phone();
+      // Another phone starts at its device only price again, so the box never adds to it unasked
+      const was = s.phone, had = full(); s.phone = key; s.box = false; const q = phone();
       // Keep only what also suits the new phone
       const ok = [...coversFor(q.p), ...suits(q.p), ...general(q.p)], gone = s.items.filter(x => !ok.some(r => r.p.id === x.id && r.list.includes(x.v)));
       s.items = s.items.filter(x => !gone.includes(x));
       if (was.split('|')[0] !== q.p.id) build(); refresh();
-      say(`${q.p.name} chosen. ${leftText()}.${gone.length ? ` Taken out because ${gone.length === 1 ? 'it does' : 'they do'} not suit this phone: ${gone.map(x => CE.byId[x.id].name).join(', ')}.` : ''}`);
+      say(`${q.p.name} chosen${had && boxMode(q) === 'choose' ? ', device only' : ''}. ${leftText()}.${gone.length ? ` Taken out because ${gone.length === 1 ? 'it does' : 'they do'} not suit this phone: ${gone.map(x => CE.byId[x.id].name).join(', ')}.` : ''}`);
     }
+
+    $('#set-box').addEventListener('change', e => { s.box = e.target.value === 'full'; refresh(); say(`${CE.boxText(phone().p, phone().v, s.box)}. ${leftText()}.`); });
 
     // Covers and accessories. The rows are made once per phone, then only updated, so the keyboard focus never jumps.
     function box(id, rows, cap) {
@@ -393,9 +408,14 @@
         all.hidden = !more; all.textContent = `Show ${more} more`;
         show(b.el, b.id === 'general' ? !!q || none : !!q);
       }
+      // The box of the chosen phone
+      const mode = boxMode(q), box = full(), fee = D.config.fullSetBoxPrice;
+      $('#set-box').hidden = mode !== 'choose'; $('#set-box-fixed').hidden = mode !== 'included';
+      if (mode) { $$('.set-box-phone').forEach(x => { x.textContent = q.p.name; }); $('#set-box-name').textContent = CE.boxText(q.p, q.v, box); $('#set-box-text').textContent = CE.boxText(q.p, q.v); $$('#set-box input').forEach(r => { r.checked = (r.value === 'full') === box; }); }
+      $('#set-box-over').hidden = box || fee <= room; $('#set-box-over').textContent = `${money(fee - room)} over`;
       // The set
-      const set = [q && { p: q.p, v: q.v }, ...s.items.map(x => ({ p: CE.byId[x.id], v: x.v }))].filter(Boolean), from = fromAny();
-      $('#set-list').replaceChildren(...set.map(x => el('li', {}, el('span', {}, x.p.name, el('small', { textContent: [CE.condition(x.p, x.v), CE.label(x.p, x.v, 'Condition')].filter(Boolean).join(', ') })), el('span', { textContent: CE.priceText(x.p, x.v) }))));
+      const set = [q && { p: q.p, v: q.v, box }, ...s.items.map(x => ({ p: CE.byId[x.id], v: x.v }))].filter(Boolean), from = fromAny();
+      $('#set-list').replaceChildren(...set.map(x => el('li', {}, el('span', {}, x.p.name, el('small', { textContent: [CE.condition(x.p, x.v), CE.label(x.p, x.v, 'Condition', x.box)].filter(Boolean).join(', ') })), el('span', { textContent: CE.priceText(x.p, x.v, x.box) }))));
       $('#set-empty').hidden = set.length > 0; $('#set-budget').textContent = money(s.amount);
       $('#set-total').textContent = $('#bar-total').textContent = (from ? 'From ' : '') + money(t);
       $('#left-label').textContent = n < 0 ? 'Over your budget' : 'Left from your budget'; $('#set-left').textContent = `${from && n ? n < 0 ? 'At least ' : 'Up to ' : ''}${money(Math.abs(n))}`; $('#set-left').parentElement.classList.toggle('over', n < 0);
@@ -404,8 +424,8 @@
       save();
     }
     $('#set-add').addEventListener('click', () => {
-      const have = bag.lines(), set = [phone() && { id: phone().p.id, v: phone().v }, ...s.items].filter(Boolean), fresh = set.filter(x => !have.some(l => l.id === x.id && l.v === x.v && !l.note));
-      const done = fresh.filter(x => bag.add(x.id, x.v)).length, was = set.length - fresh.length, extra = bag.lines().length - set.length, things = k => `${k} ${k === 1 ? 'item' : 'items'}`;
+      const have = bag.lines(), set = [phone() && { id: phone().p.id, v: phone().v, box: full() }, ...s.items].filter(Boolean), fresh = set.filter(x => !have.some(l => l.id === x.id && l.v === x.v && l.box === !!x.box && !l.note));
+      const done = fresh.filter(x => bag.add(x.id, x.v, '', x.box)).length, was = set.length - fresh.length, extra = bag.lines().length - set.length, things = k => `${k} ${k === 1 ? 'item' : 'items'}`;
       const t = [done ? `${things(done)} added to your bag.` : '', was ? `${things(was)} already in your bag.` : '', extra > 0 ? `Your bag also has ${things(extra)} from before, so its total is different.` : ''].filter(Boolean).join(' ');
       $('#set-done p').textContent = t; $('#set-add').hidden = true; show($('#set-done'), true); $('#set-done a').focus(); say(t);
     });

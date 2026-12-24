@@ -19,9 +19,16 @@ for (const p of products) {
   if (!choices(p).length) bad.push(`${p.id}: nothing to sell`);
   for (const [v, x] of Object.entries(p.variants)) if (!(x.price > 0) || (v ? v.split('+') : []).length !== p.options.length || CE.values(p, v).includes(undefined)) bad.push(`${p.id}: choice "${v}" is wrong`);
   if (p.category === 'iphone' && choices(p).some(v => !['Used', 'Brand New'].includes(condition(p, v)))) bad.push(`${p.id}: a phone has no condition`);
+  // The box is not a visible choice on a used phone, so two used handsets that differ only in the box could not both be reached
+  const at = p.options.findIndex(o => o.name === 'Box'), used = p.category === 'iphone' && at >= 0 ? choices(p).filter(v => CE.boxMode(p, v)).map(v => v.split('+').filter((x, i) => i !== at).join('+')) : [];
+  if (new Set(used).size !== used.length) bad.push(`${p.id}: the same used phone is listed with and without its box`);
   for (const n of picturesOf(p)) for (const z of ['', '-s']) if (!fs.existsSync(path.join(SRC, `assets/img/${n}${z}.webp`))) bad.push(`missing picture ${n}${z}.webp (run node tools/render.mjs)`);
 }
+if (!(cfg.fullSetBoxPrice > 0)) bad.push('config.json: fullSetBoxPrice is not an amount');
 if (bad.length) { console.error('Not built:\n- ' + bad.join('\n- ')); process.exit(1); }
+
+// Device only or a full set box, for used phones. Same look on the product and budget pages.
+const boxPick = (id, name, legend, attrs = '') => `<fieldset id="${id}" class="picks box"${attrs}><legend>${legend}</legend><label><input type="radio" name="${name}" value="device" checked><span>Device only</span></label><label><input type="radio" name="${name}" value="full"><span>Full set box <small>+ ${money(cfg.fullSetBoxPrice)}</small>${name === 'set-box' ? ' <small class="over" id="set-box-over" hidden></small>' : ''}</span></label></fieldset>`;
 
 const phones = products.filter(p => p.category === 'iphone'), extras = products.filter(p => p.category !== 'iphone');
 const sw = p => p.options.find(o => o.type === 'swatch')?.values[0];
@@ -156,7 +163,7 @@ add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhones, ca
 <noscript><p class="wrap">This page needs JavaScript. You can see every phone and price in the <a href="shop.html">shop</a>.</p></noscript>
 <div id="result" class="wrap two set-page" hidden><div>
 <section aria-labelledby="phones-h"><h2 id="phones-h">Choose a phone</h2><fieldset id="conditions" class="chips"><legend class="sr">Condition</legend>${[['', 'All'], ['Used', 'Used'], ['Brand New', 'Brand New']].map(([v, t], i) => `<label><input type="radio" name="condition" value="${v}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}</fieldset><p id="phone-count" class="count"></p>
-<div id="phones" class="phones" role="radiogroup" aria-labelledby="phones-h"></div><div class="actions"><button type="button" class="button quiet" id="phones-more" hidden>Show more devices</button><button type="button" class="button" id="use-low" hidden>Use the lowest price</button><button type="button" class="button quiet" id="any" hidden>Show Used and Brand New</button></div></section>
+<div id="phones" class="phones" role="radiogroup" aria-labelledby="phones-h"></div><div class="actions"><button type="button" class="button quiet" id="phones-more" hidden>Show more devices</button><button type="button" class="button" id="use-low" hidden>Use the lowest price</button><button type="button" class="button quiet" id="any" hidden>Show Used and Brand New</button></div>${boxPick('set-box', 'set-box', 'Box for <bdi class="set-box-phone"></bdi>: <span id="set-box-name">Device only</span>', ' hidden')}<p id="set-box-fixed" class="fixed" hidden><span>Box for <bdi class="set-box-phone"></bdi>:</span> <bdi id="set-box-text"></bdi></p></section>
 ${part('covers', 'Back covers')}${part('suits', 'Accessories')}${part('general', 'General accessories')}</div>
 <aside class="summary" id="set" aria-labelledby="set-h" tabindex="-1"><h2 id="set-h">Your set</h2><p id="set-empty">Nothing chosen yet.</p><ul id="set-list"></ul><dl><div><dt>Your budget</dt><dd id="set-budget"></dd></div><div><dt>Total</dt><dd id="set-total"></dd></div><div class="set-left"><dt id="left-label"></dt><dd id="set-left"></dd></div></dl><p id="set-from" class="hint" hidden>From is the lowest price. The shop confirms the exact item and price on WhatsApp.</p><button type="button" class="button" id="set-add">Add all to bag</button><div id="set-done" hidden><p></p><div class="actions"><a class="button" href="checkout.html">Go to checkout</a><a class="button quiet" href="cart.html">View bag</a></div></div><p class="hint">Cash prices. Delivery is not included, and the shop confirms the fee.</p></aside></div>
 <p id="bar" class="bar" hidden><span><strong id="bar-total"></strong> <span id="bar-left"></span></span><a class="button" href="#set">Your set</a></p>` });
@@ -169,9 +176,13 @@ for (const p of products) {
   const goes = phone && [extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id) && x.options.some(o => o.type)) || extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'camera' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'cables' && x.conn === p.conn), byId['anker-zolo-20w-charger'], byId['wiwu-power-bank-10000'], byId['anker-r50i-nc']].filter(Boolean);
   const same = products.filter(x => x.category === p.category), at = same.indexOf(p), more = (phone ? goes : [...same.slice(at + 1), ...same.slice(0, at)]).slice(0, 4);
   const opts = p.options.map((o, i) => { const now = o.values.find(x => x.id === vals[i]);
+    // A used phone shows its box below. The list's own Box row stays only for a Brand New one.
+    const box = phone && o.name === 'Box'; if (box && !choices(p).some(c => !CE.boxMode(p, c))) return `<input type="hidden" name="o${i}" value="${now.id}">`;
     if (o.values.length === 1) return `<div class="fixed"><input type="hidden" name="o${i}" value="${now.id}"><span>${o.name}:</span> ${e(now.name)}</div>`;
     if (o.name === 'Model' && o.values.length > 6) return `<div class="field"><label for="o${i}">Which phone do you have?</label><select id="o${i}" name="o${i}">${o.values.map(x => `<option value="${x.id}"${x === now ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></div>`;
-    return `<fieldset class="${o.type === 'swatch' ? 'swatches' : 'picks'}${o.values.some(x => x.name.length > 20) ? ' long' : ''}"><legend>${o.name}: <span id="o${i}-name">${e(now.name)}</span></legend>${o.values.map(x => `<label${o.type === 'swatch' ? ` class="dot" style="--c:${x.hex}"` : ''}><input type="radio" name="o${i}" value="${x.id}"${x === now ? ' checked' : ''}><span class="nm">${e(x.name)}</span><span class="sr state"></span></label>`).join('')}</fieldset>`; }).join('');
+    return `<fieldset${box ? ` id="box-own"${CE.boxMode(p, v) ? ' hidden' : ''}` : o.name === 'Condition' ? ' id="cond-pick"' : ''} class="${o.type === 'swatch' ? 'swatches' : 'picks'}${o.values.some(x => x.name.length > 20) ? ' long' : ''}"><legend>${o.name}: <span id="o${i}-name">${e(now.name)}</span></legend>${o.values.map(x => `<label${o.type === 'swatch' ? ` class="dot" style="--c:${x.hex}"` : ''}><input type="radio" name="o${i}" value="${x.id}"${x === now ? ' checked' : ''}><span class="nm">${e(x.name)}</span><span class="sr state"></span></label>`).join('')}</fieldset>`; }).join('');
+  const mode = CE.boxMode(p, v), modes = choices(p).map(c => CE.boxMode(p, c)), hide = m => mode === m ? '' : ' hidden';
+  const boxes = (modes.includes('choose') ? boxPick('box-pick', 'box', 'Box: <span id="box-name">Device only</span>', hide('choose')) : '') + (modes.includes('included') ? `<div class="fixed" id="box-fixed"${hide('included')}><span>Box:</span> <bdi id="box-text">${CE.boxText(p, v)}</bdi></div>` : '');
   add(`product-${p.id}.html`, { name: 'product', attrs: ` data-product="${p.id}"`, title: `${p.name} | ${cfg.name}`, desc: `${[p.name, p.line?.replace(/\.$/, ''), conditions(p).join(' or '), lowText(p)].filter(Boolean).join('. ')}.`,
     ld: { '@context': 'https://schema.org', '@type': 'Product', name: p.name, ...(p.brand && { brand: { '@type': 'Brand', name: p.brand } }), offers: choices(p).map(c => ({ '@type': 'Offer', ...(c && { name: CE.label(p, c) }), price: price(p, c), priceCurrency: 'LKR', ...(phone && { itemCondition: `https://schema.org/${condition(p, c) === 'Used' ? 'Used' : 'New'}Condition` }), availability: `https://schema.org/${isOut(p, c) ? 'OutOfStock' : 'InStock'}` })) },
     body: `
@@ -183,7 +194,7 @@ ${pic(p, 'pair', { id: 'shot', sw: swId, eager: true, sizes: '(max-width:900px) 
 <p class="koko"><span>KOKO</span> <strong id="koko">${CE.isFrom(p, v) ? 'From ' : ''}${CE.koko(price(p, v))}</strong></p><p class="koko-note">Pay in ${cfg.koko.instalments} instalments</p></div>
 <p id="stock" class="stock">${isOut(p, v) ? 'Out of stock' : 'In stock'}</p>
 <p id="from-note" class="hint"${CE.isFrom(p, v) ? '' : ' hidden'}>The shop has this choice at more than one price. This is the lowest. The shop confirms the exact ${phone ? 'handset' : 'item'} on WhatsApp.</p>
-<form id="options" novalidate>${opts}<p id="changed" class="hint" hidden></p>
+<form id="options" novalidate>${opts}${boxes}<p id="changed" class="hint" hidden></p>
 ${p.ask ? `<div class="field"><label for="note">${p.ask}</label><input id="note" name="note" maxlength="40" placeholder="${p.askHint}" aria-describedby="note-error" required><p id="note-error" class="error" hidden>${p.askError}</p></div>` : ''}
 <div class="actions"><button id="add" class="button" type="submit">Add to bag</button><button id="wa" class="button quiet" type="button">Order on WhatsApp</button></div>
 <p id="added" class="added" hidden><span></span> <a href="cart.html">View bag</a></p></form>

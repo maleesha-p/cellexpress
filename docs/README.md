@@ -9,6 +9,7 @@ Edit files in `src`, then run `node build.mjs` in the `website` folder. Do not e
 - `src/data/products.json`: products, prices, choices and stock. A tool writes it from the shop's list, so do not edit it by hand. See New stock list below.
 - `src/data/phones.json`: the phone models, their colours and specifications.
 - `koko` in `src/data/config.json`: the number of instalments and the percentage used for the KOKO line. It is for information only.
+- `fullSetBoxPrice` in `src/data/config.json`: what a full set box adds to a used phone, in rupees. Phones that the shop's list already sells with a box do not get it.
 - `src/data/config.json`: phone, WhatsApp, address, hours and other shop details. `null` shows a marked placeholder.
 - `whatsapp` in the same file is the one number that gets every WhatsApp button and order.
 - Motion: `src/js/motion.js` and the end of `src/css/site.css`. An element with `data-r` arrives once when it scrolls into view. Without scripts, in print and with reduced motion, everything is simply visible.

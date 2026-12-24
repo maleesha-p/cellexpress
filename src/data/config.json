@@ -1,5 +1,5 @@
 {
-  "note": "Shop settings. null means the client has not supplied it yet, and the site shows a marked placeholder. whatsapp is the number that gets every WhatsApp button and order. preview shows the preview line and keeps search engines out; set it to false when the shop approves the site. koko works out the KOKO instalment on product pages: cash price plus surchargePercent, divided by instalments. After a change run: node build.mjs",
+  "note": "Shop settings. null means the client has not supplied it yet, and the site shows a marked placeholder. whatsapp is the number that gets every WhatsApp button and order. preview shows the preview line and keeps search engines out; set it to false when the shop approves the site. koko works out the KOKO instalment on product pages: cash price plus surchargePercent, divided by instalments. fullSetBoxPrice is what a full set box adds to a used phone, in rupees. After a change run: node build.mjs",
   "name": "CellExpress",
   "tagline": "Everything for you",
   "preview": true,
@@ -13,5 +13,6 @@
   "hoursCode": "Mo-Su 09:00-19:30",
   "mapUrl": "https://www.google.com/maps/place/CellExpress/data=!4m2!3m1!1s0x3ae257004aa06d83:0xeb67f0e5cacaf124",
   "instagram": "https://www.instagram.com/cell_express.lk/",
-  "koko": { "instalments": 3, "surchargePercent": 14 }
+  "koko": { "instalments": 3, "surchargePercent": 14 },
+  "fullSetBoxPrice": 1500
 }

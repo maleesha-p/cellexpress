@@ -8,10 +8,17 @@
   const choices = p => Object.keys(p.variants);
   const has = (p, v) => Object.hasOwn(p.variants, v);
   const values = (p, v) => has(p, v) ? v.split('+').filter(Boolean).map((id, i) => p.options[i].values.find(x => x.id === id)) : null;
-  const price = (p, v) => p.variants[v].price;
+  const optionOf = (p, v, name) => values(p, v)?.[p.options.findIndex(o => o.name === name)];
+  const condition = (p, v) => optionOf(p, v, 'Condition')?.name || '';
+  // The box of a used phone. "choose": the customer picks device only (the listed price) or a full set box, which adds fullSetBoxPrice.
+  // "included": the shop's list says this handset has its box, so the listed price covers it. Everything else has no box choice.
+  const boxMode = (p, v) => p.category !== 'iphone' || condition(p, v) !== 'Used' ? '' : [undefined, 'Ask the shop'].includes(optionOf(p, v, 'Box')?.name) ? 'choose' : 'included';
+  const boxText = (p, v, full) => ({ choose: full ? 'Full set box' : 'Device only', included: `${optionOf(p, v, 'Box')?.name.replace('Full set with box', 'Full set box')}, included` })[boxMode(p, v)] || '';
+  // full asks for the full set box. It counts only where there is a choice.
+  const price = (p, v, full) => p.variants[v].price + (full && boxMode(p, v) === 'choose' ? D.config.fullSetBoxPrice : 0);
   const isFrom = (p, v) => !!p.variants[v]?.from;
   const isOut = (p, v) => !!p.variants[v]?.out;
-  const priceText = (p, v) => (isFrom(p, v) ? 'From ' : '') + money(price(p, v));
+  const priceText = (p, v, full) => (isFrom(p, v) ? 'From ' : '') + money(price(p, v, full));
   const first = (p, list = choices(p)) => list.find(v => !isOut(p, v) && !values(p, v).some(x => x.name === 'Ask the shop')) ?? list.find(v => !isOut(p, v)) ?? list[0];
   // Lowest price and whether there are higher ones, for some or all of the choices
   const lowest = (p, list = choices(p)) => { const n = list.map(v => price(p, v)), low = Math.min(...n); return { price: low, from: list.some(v => isFrom(p, v)) || Math.max(...n) > low }; };
@@ -24,9 +31,11 @@
     return best ?? first(p);
   };
   const say = (o, x) => x.name === 'Ask the shop' ? `${o.name}: ask the shop` : x.name;
-  const label = (p, v, skip = '') => (values(p, v) || []).map((x, i) => p.options[i].name === skip ? '' : say(p.options[i], x)).filter(Boolean).join(', ');
-  const optionOf = (p, v, name) => values(p, v)?.[p.options.findIndex(o => o.name === name)];
-  const condition = (p, v) => optionOf(p, v, 'Condition')?.name || '';
+  // Without full, a used phone that still has the box choice open says nothing about the box
+  const label = (p, v, skip = '', full) => {
+    const mode = boxMode(p, v), box = mode === 'included' || mode && full !== undefined ? boxText(p, v, full).replace(', included', ' included') : '';
+    return [...(values(p, v) || []).map((x, i) => p.options[i].name === skip || mode && p.options[i].name === 'Box' ? '' : say(p.options[i], x)), box].filter(Boolean).join(', ');
+  };
   const picture = (p, v) => { const i = p.options.findIndex(o => o.pic); return i < 0 ? 'default' : (values(p, v) || values(p, first(p)))[i].id; };
   const image = (p, v) => `assets/img/${p.id}_${picture(p, v)}_pair-s.webp`;
   const stage = (p, v) => (values(p, v) || []).find(x => x.stage)?.stage || p.art.stage;
@@ -50,27 +59,27 @@
     globalThis.dispatchEvent?.(new Event('bag'));
   };
   const qty = n => Math.min(MAX, Math.max(1, Math.floor(+n) || 1));
-  const same = (a, b) => a.id === b.id && a.v === b.v && (a.note || '') === (b.note || '');
+  const same = (a, b) => a.id === b.id && a.v === b.v && (a.note || '') === (b.note || '') && (a.box === true) === (b.box === true);
 
-  // Prices always come from the catalogue, never from what the browser saved.
+  // Prices always come from the catalogue, never from what the browser saved. A bag saved before there was a box choice has no box: device only.
   const lines = () => read().map(x => {
-    const p = byId[x.id], v = String(x.v || ''), known = !!p && has(p, v);
-    return { ...x, v, p, qty: qty(x.qty), ok: known && !isOut(p, v), problem: !known ? 'No longer in the shop' : isOut(p, v) ? 'Out of stock' : '',
-      name: p?.name || 'Unknown item', label: known ? label(p, v, 'Condition') : '', condition: known ? condition(p, v) : '', unit: known ? price(p, v) : 0, from: known && isFrom(p, v) };
+    const p = byId[x.id], v = String(x.v || ''), known = !!p && has(p, v), box = known && x.box === true && boxMode(p, v) === 'choose';
+    return { ...x, v, box, p, qty: qty(x.qty), ok: known && !isOut(p, v), problem: !known ? 'No longer in the shop' : isOut(p, v) ? 'Out of stock' : '',
+      name: p?.name || 'Unknown item', label: known ? label(p, v, 'Condition', box) : '', condition: known ? condition(p, v) : '', unit: known ? price(p, v, box) : 0, from: known && isFrom(p, v) };
   });
   const total = (l = lines()) => l.reduce((n, x) => n + (x.ok ? x.unit * x.qty : 0), 0);
 
   globalThis.CE = {
-    D, byId, money, has, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, label, optionOf, condition, picture, image, stage, fits, koko, MAX,
+    D, byId, money, has, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, koko, MAX,
     bag: {
       lines, total,
       count: () => lines().reduce((n, l) => n + l.qty, 0),
       from: () => lines().some(l => l.ok && l.from),
       totalText: () => (lines().some(l => l.ok && l.from) ? 'From ' : '') + money(total()),
       ready: () => { const l = lines(); return l.length > 0 && l.every(x => x.ok); },
-      add(id, v, note = '') {
+      add(id, v, note = '', box = false) {
         const p = byId[id]; if (!p || !has(p, v) || isOut(p, v)) return false;
-        const a = read(), n = { id, v, note }, hit = a.find(x => same(x, n));
+        const a = read(), n = { id, v, note, ...(box && boxMode(p, v) === 'choose' && { box: true }) }, hit = a.find(x => same(x, n));
         if (hit) hit.qty = qty(hit.qty + 1); else a.push({ ...n, qty: 1 });
         write(a); return true;
       },
