@@ -88,23 +88,30 @@
     if (query.get('q')) f.q.value = query.get('q');
     for (const k of ['for', 'condition']) { const x = query.get(k); if (x && [...f[k].options].some(o => o.value === x)) f[k].value = x; }
     const base = new Map(cards.map(x => [x, { price: x.dataset.price, stock: x.dataset.stock, href: x.getAttribute('href'), text: $('.card-price', x).textContent, cond: $('.card-cond', x)?.textContent }]));
+    const ORDER = 'to-order', orderHead = $('#order-head'), orderText = 'Brand New to order'; // iPhones that are not in stock but can be requested
     const run = () => {
       const c = f.category.value, dev = FOR.includes(c) ? f.for.value : '', con = c === 'iphone' ? f.condition.value : '', q = f.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), s = f.sort.value; let n = 0;
-      const by = { featured: (a, b) => a.dataset.i - b.dataset.i, low: (a, b) => a.dataset.price - b.dataset.price || a.dataset.i - b.dataset.i, high: (a, b) => b.dataset.price - a.dataset.price || a.dataset.i - b.dataset.i, name: (a, b) => a.dataset.name.localeCompare(b.dataset.name) };
+      const named = x => q.every(w => x.dataset.name.toLowerCase().includes(w)); // a search shows the products with the words in their name first
+      // No price sorts last both ways
+      const by = { featured: (a, b) => named(b) - named(a) || (con === ORDER ? (a.dataset.newest ?? 99) - (b.dataset.newest ?? 99) : 0) || a.dataset.i - b.dataset.i, low: (a, b) => (a.dataset.price || Infinity) - (b.dataset.price || Infinity) || a.dataset.i - b.dataset.i, high: (a, b) => b.dataset.price - a.dataset.price || a.dataset.i - b.dataset.i, name: (a, b) => a.dataset.name.localeCompare(b.dataset.name) };
       $('#for-box').hidden = !FOR.includes(c); $('#condition-box').hidden = c !== 'iphone';
       // With a phone or condition chosen, each card shows the price and link of the choices that match
       for (const x of cards) {
         const p = CE.byId[x.dataset.id], b = base.get(x); let list = CE.choices(p);
-        if (dev && dev !== 'other') list = CE.fits(p, dev); if (con) list = list.filter(v => CE.condition(p, v) === con);
+        if (dev && dev !== 'other') list = CE.fits(p, dev); const order = con === ORDER; if (con) list = order ? CE.requests(p) : list.filter(v => CE.condition(p, v) === con);
         const on = (dev || con) && list.length; x.dataset.fit = !dev && !con || (dev === 'other' ? x.dataset.fits.split(' ').includes('other') : list.length > 0) ? 'yes' : 'no';
-        x.dataset.price = on ? CE.lowest(p, list).price : b.price; x.dataset.stock = on ? (list.some(v => !CE.isOut(p, v)) ? 'yes' : 'no') : b.stock;
-        x.setAttribute('href', on && dev !== 'other' ? `product-${p.id}.html?v=${CE.first(p, list)}` : b.href);
-        if (b.stock === 'yes') $('.card-price', x).textContent = on ? CE.lowText(p, list) : b.text; if (b.cond) $('.card-cond', x).textContent = con || b.cond;
+        x.dataset.price = !on ? b.price : order ? '' : CE.lowest(p, list).price; x.dataset.stock = on ? (!order && list.some(v => !CE.isOut(p, v)) ? 'yes' : 'no') : b.stock;
+        x.setAttribute('href', on && dev !== 'other' ? `product-${p.id}.html?v=${order && list.find(v => v.startsWith(CE.picture(p, CE.first(p)) + '+')) || CE.first(p, list)}` : b.href);
+        $('.card-price', x).textContent = !on ? b.text : order ? CE.ASK : b.stock === 'yes' ? CE.lowText(p, list) : b.text; if (b.cond) $('.card-cond', x).textContent = order ? orderText : con || b.cond;
+        const also = $('.card-order', x); if (also) also.hidden = !!con;
       }
       cards.sort(by[s]).forEach(x => { x.hidden = !(x.dataset.fit === 'yes' && inside(c, x.dataset.category) && (!f.stock.checked || x.dataset.stock === 'yes') && q.every(w => x.dataset.search.includes(w))); if (!x.hidden) n++; });
-      const focus = document.activeElement; grid.append(...cards); if (focus !== document.activeElement) focus.focus();
+      const focus = document.activeElement; grid.append(...cards);
+      // The phones that can only be requested come after the ones in stock, under their own heading
+      const from = c === 'iphone' && !con && !q.length && s !== 'name' && cards.find(x => !x.hidden && !x.dataset.price); orderHead.hidden = !from; if (from) from.before(orderHead);
+      $('#order-note').hidden = c !== 'iphone' || !!con; if (focus !== document.activeElement) focus.focus();
       $('#result-count').textContent = `${n} ${n === 1 ? 'product' : 'products'}`; $('#none').hidden = n > 0;
-      const cat = c === 'accessories' ? { name: 'Accessories', blurb: f.dataset.accessories } : D.categories.find(x => x.id === c); $('h1').textContent = cat ? cat.name : 'Shop'; $('#blurb').textContent = cat ? cat.blurb : f.dataset.blurb;
+      const cat = c === 'accessories' ? { name: 'Accessories', blurb: f.dataset.accessories } : con === ORDER ? { name: orderText, blurb: f.dataset.order } : D.categories.find(x => x.id === c); $('h1').textContent = cat ? cat.name : 'Shop'; $('#blurb').textContent = cat ? cat.blurb : f.dataset.blurb;
       const here = c === 'all' ? '' : c === 'iphone' ? c : 'accessories'; $$('#nav a').forEach(a => a.getAttribute('href') === 'shop.html?category=' + here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
       const u = new URLSearchParams(); if (c !== 'all') u.set('category', c); if (q.length) u.set('q', f.q.value.trim()); if (dev) u.set('for', dev); if (con) u.set('condition', con);
       try { history.replaceState(null, '', location.pathname + (u.size ? '?' + u : '')); } catch {}
@@ -121,32 +128,37 @@
     const wanted = (query.get('v') || '').replace(/ /g, '+');
     const fit = query.get('for') ? CE.fits(p, query.get('for')) : [];
     const put = c => c.split('+').forEach((id, i) => { const e = f['o' + i]; if (e) e.value = id; });
-    put(CE.has(p, wanted) ? wanted : fit.length ? CE.first(p, fit) : CE.first(p));
+    const link = CE.resolve(p, wanted.split('+')); put(CE.has(p, link) ? link : fit.length ? CE.first(p, fit) : CE.first(p));
     let view = 'pair', shown = '', timer;
-    const v = () => p.options.map((o, i) => f['o' + i].value).join('+');
+    const picked = () => p.options.map((o, i) => f['o' + i].value), v = () => CE.resolve(p, picked());
     // The box choice of a used phone. It stays as picked while the colour or storage changes.
     if (f.box) f.box.value = query.get('box') === 'full' ? 'full' : 'device';
     const full = () => CE.boxMode(p, v()) === 'choose' && f.box.value === 'full';
     const note = () => p.ask ? f.note.value.trim().slice(0, 40) : '';
     function draw() {
-      const c = v(), out = CE.isOut(p, c), box = full(), mode = CE.boxMode(p, c), n = CE.price(p, c, box), i = p.options.findIndex(o => o.pic), sw = CE.picture(p, c), from = CE.isFrom(p, c), cond = CE.condition(p, c);
-      $('#price').textContent = CE.priceText(p, c, box); $('#koko').textContent = (from ? 'From ' : '') + CE.koko(n); $('#from-note').hidden = !from; if ($('#cond')) $('#cond').textContent = cond; $('#stock').textContent = out ? 'Out of stock' : 'In stock'; $('#stock').classList.toggle('out', out);
+      const c = v(), ask = CE.isRequest(p, c), out = CE.isOut(p, c), box = full(), mode = CE.boxMode(p, c), n = ask ? 0 : CE.price(p, c, box), i = p.options.findIndex(o => o.pic), sw = CE.picture(p, c), from = CE.isFrom(p, c), cond = CE.condition(p, c);
+      $('#price').textContent = CE.priceText(p, c, box); if (!ask) $('#koko').textContent = (from ? 'From ' : '') + CE.koko(n); $('#from-note').hidden = !from; if ($('#cond')) $('#cond').textContent = cond; $('#stock').textContent = out ? 'Out of stock' : 'In stock'; $('#stock').classList.toggle('out', out);
+      // A request shows no price, no KOKO, no stock and no Add to bag. Its one button opens WhatsApp.
+      if (p.requests) {
+        $('#price-label').textContent = ask ? 'Brand New, brought to order' : 'Cash price'; $('#cond').hidden = $('#koko-box').hidden = $('#stock').hidden = add.hidden = ask;
+        $('#request-note').hidden = !ask; $('#wa').classList.toggle('quiet', !ask); if (ask) $('#koko').textContent = '';
+      }
       if (phone) {
         if ($('#box-pick')) { $('#box-pick').hidden = mode !== 'choose'; $('#box-name').textContent = CE.boxText(p, c, box); }
         if ($('#box-fixed')) { $('#box-fixed').hidden = mode !== 'included'; $('#box-text').textContent = CE.boxText(p, c); }
         // The list's own Box row is only for Brand New. If the focus was in it, it goes to the chosen condition.
-        const own = $('#box-own'); if (own) { const had = own.contains(document.activeElement); own.hidden = !!mode; if (had && mode) $('input:checked', $('#cond-pick')).focus(); }
+        const own = $('#box-own'); if (own) { const had = own.contains(document.activeElement); own.hidden = !!mode || ask; if (had && own.hidden) $('input:checked', $('#cond-pick')).focus(); }
       }
-      clearTimeout(timer); add.disabled = out; add.textContent = out ? 'Out of stock' : 'Add to bag';
-      $('#wa').textContent = out ? 'Ask on WhatsApp' : 'Order on WhatsApp';
+      clearTimeout(timer); add.disabled = out || ask; add.textContent = out ? 'Out of stock' : 'Add to bag';
+      $('#wa').textContent = ask ? 'Request this iPhone' : out ? 'Ask on WhatsApp' : 'Order on WhatsApp';
       p.options.forEach((o, k) => {
-        const e = $(`#o${k}-name`), x = c.split('+'); if (e) e.textContent = o.values.find(y => y.id === x[k]).name;
-        const state = id => { const y = [...x]; y[k] = id; const w = y.join('+'); return CE.has(p, w) ? (CE.isOut(p, w) ? 'none' : '') : 'other'; };
+        const e = $(`#o${k}-name`), x = c.split('+'); if (e && x[k]) e.textContent = o.values.find(y => y.id === x[k]).name;
+        const state = id => { const y = [...x]; y[k] = id; const w = o.name === 'Box' ? y.join('+') : CE.resolve(p, y); if (CE.isRequest(p, w)) return CE.closest(p, y, k) === w ? 'request' : 'other'; if (ask && !CE.has(p, w)) { const near = CE.closest(p, y, k); if (near.startsWith(w + '+')) return CE.isOut(p, near) ? 'none' : ''; } return CE.has(p, w) ? (CE.isOut(p, w) ? 'none' : '') : 'other'; };
         // Phones show every choice. Accessories show only what is sold for the options above.
         const sold = id => phone || CE.choices(p).some(w => { const y = w.split('+'); return y[k] === id && y.slice(0, k).every((z, j) => z === x[j]); });
         $$(`input[name=o${k}][type=radio]`, f).forEach(r => {
           const s = state(r.value), box = r.parentElement, t = $('.sr', box); box.hidden = !sold(r.value); box.classList.toggle('none', s === 'none'); box.classList.toggle('other', s === 'other');
-          if (t) t.textContent = s === 'none' ? ', out of stock' : s === 'other' ? ', changes your other choices' : '';
+          if (t) t.textContent = s === 'none' ? ', out of stock' : s === 'other' ? ', changes your other choices' : s === 'request' && !$('small', box) ? ', brought to order' : '';
         });
         $$(`select[name=o${k}] option`, f).forEach(r => { r.hidden = r.disabled = !sold(r.value); });
       });
@@ -155,14 +167,16 @@
       if (phone) $$('.views img').forEach(x => { x.src = `assets/img/${p.id}_${sw}_${x.dataset.view}-s.webp`; });
       if (p.options.length) try { history.replaceState(null, '', location.pathname + '?v=' + c + (box ? '&box=full' : '')); } catch {}
     }
+    let requested = CE.isRequest(p, v());
     f.addEventListener('change', e => {
       const k = /^o\d+$/.test(e.target.name) ? +e.target.name.slice(1) : -1; let moved = '';
       if (k >= 0) {
-        const ask = v(), got = CE.closest(p, ask.split('+'), k); put(got);
-        moved = CE.values(p, got).map((x, i) => x.id === ask.split('+')[i] || CE.boxMode(p, got) && p.options[i].name === 'Box' ? '' : `${p.options[i].name}: ${x.name}`).filter(Boolean).join(', ');
+        const ask = picked(), got = CE.closest(p, ask, k); put(got);
+        // The box is not named when it was not on show before
+        moved = CE.values(p, got).map((x, i) => x.id === ask[i] || (requested || CE.boxMode(p, got)) && p.options[i].name === 'Box' ? '' : `${p.options[i].name}: ${x.name}`).filter(Boolean).join(', ');
       }
-      $('#changed').hidden = !moved; $('#changed').textContent = moved ? `Changed to match: ${moved}.` : '';
-      draw(); say(`${moved ? $('#changed').textContent + ' ' : ''}${CE.label(p, v(), '', full())}. ${$('#price').textContent}. ${$('#stock').textContent}.`); $('#added').hidden = true; });
+      $('#changed').hidden = !moved; $('#changed').textContent = moved ? `Changed to match: ${moved}${CE.isRequest(p, v()) && moved.endsWith('Brand New') ? ', brought to order' : ''}.` : '';
+      draw(); requested = CE.isRequest(p, v()); say(`${moved ? $('#changed').textContent + ' ' : ''}${CE.label(p, v(), '', full())}. ${$('#price').textContent}. ${requested ? 'Brought to order' : $('#stock').textContent}.`); $('#added').hidden = true; });
     $$('.views button').forEach(b => b.addEventListener('click', () => { view = b.dataset.view; $$('.views button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); }));
     const noteOk = () => { if (!p.ask) return true; const ok = !!note(); f.note.setAttribute('aria-invalid', !ok); $('#note-error').hidden = ok; if (!ok) f.note.focus(); return ok; };
     if (p.ask) f.note.addEventListener('input', () => { f.note.removeAttribute('aria-invalid'); $('#note-error').hidden = true; });
@@ -174,7 +188,9 @@
       if (bag.count() > before) { add.textContent = 'Added'; clearTimeout(timer); timer = setTimeout(() => { add.textContent = 'Add to bag'; }, 1400); }
     });
     $('#wa').addEventListener('click', () => {
-      if (!noteOk()) return; const c = v(), box = full(), l = { id: p.id, v: c, box, name: p.name, note: note(), qty: 1, unit: CE.price(p, c, box), from: CE.isFrom(p, c) };
+      if (!noteOk()) return; const c = v();
+      if (CE.isRequest(p, c)) { whatsapp([`Hello ${D.config.name}, I would like to request this iPhone:`, '', p.name, ...CE.values(p, c).map((x, i) => `${p.options[i].name}: ${x.name}${p.options[i].name === 'Condition' ? ', brought to order' : ''}`), `Page: ${document.title}`, '', 'Please tell me the price and how long it takes.'].join('\n')); return; }
+      const box = full(), l = { id: p.id, v: c, box, name: p.name, note: note(), qty: 1, unit: CE.price(p, c, box), from: CE.isFrom(p, c) };
       whatsapp(CE.isOut(p, c) ? `Hello ${D.config.name}, when will ${p.name}${c ? ` (${CE.label(p, c, '', box)})` : ''} be back in stock?` : [`Hello ${D.config.name}, I would like to order:`, '', itemText(l), '', fromNote([l])].filter(x => x != null).join('\n').trim());
     });
     draw();
@@ -307,7 +323,7 @@
     const general = q => rowsOf(D.products.filter(p => ['charging', 'cables', 'power', 'audio', 'car', ...(q ? [] : ['storage'])].includes(p.category)).map(p => [p, CE.choices(p).filter(v => !q || !plugs(p, v).length)]));
 
     let s = { amount: 0, condition: '', phone: '', box: false, items: [] }, limit = PAGE, boxes = [];
-    try { const o = JSON.parse(sessionStorage.getItem(KEY)); if (o && typeof o === 'object') s = { amount: +o.amount > 0 ? Math.floor(+o.amount) : 0, condition: String(o.condition || ''), phone: String(o.phone || ''), box: o.box === true, items: Array.isArray(o.items) ? o.items.filter(x => x && CE.byId[x.id] && CE.has(CE.byId[x.id], x.v) && !CE.isOut(CE.byId[x.id], x.v)) : [] }; } catch {}
+    try { const o = JSON.parse(sessionStorage.getItem(KEY)); if (o && typeof o === 'object') s = { amount: +o.amount > 0 ? Math.floor(+o.amount) : 0, condition: String(o.condition || ''), phone: String(o.phone || ''), box: o.box === true, items: Array.isArray(o.items) ? o.items.filter(x => x && CE.byId[x.id] && CE.sold(CE.byId[x.id], x.v) && !CE.isOut(CE.byId[x.id], x.v)) : [] }; } catch {}
     const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
     const phone = () => phones.find(x => x.key === s.phone), priceOf = x => CE.price(CE.byId[x.id], x.v);
     // The phones are listed at their device only price. The box is chosen for the picked phone.

@@ -1,0 +1,14 @@
+{
+ "note": "Brand New iPhones a customer can request when the shop has none in stock. One line per model: on true or false, the colours (names as in phones.json) and the storages. No prices here. A choice that is in stock as Brand New in products.json is sold as normal and is left out by itself. After a change run: node build.mjs",
+ "models": [
+  {"model":"iPhone 18 Pro Max","on":true,"colours":["Burgundy","Glacier","Silver","Black"],"storages":["256 GB","512 GB","1 TB","2 TB"]},
+  {"model":"iPhone 18 Pro","on":true,"colours":["Burgundy","Glacier","Silver","Black"],"storages":["256 GB","512 GB","1 TB","2 TB"]},
+  {"model":"iPhone 17 Pro Max","on":true,"colours":["Cosmic Orange","Silver","Deep Blue"],"storages":["256 GB","512 GB","1 TB","2 TB"]},
+  {"model":"iPhone 17 Pro","on":true,"colours":["Cosmic Orange","Silver","Deep Blue"],"storages":["256 GB","512 GB","1 TB"]},
+  {"model":"iPhone 17","on":true,"colours":["Black","White","Mist Blue","Sage","Lavender"],"storages":["256 GB","512 GB"]},
+  {"model":"iPhone 16","on":true,"colours":["Black","White","Pink","Teal","Ultramarine"],"storages":["128 GB","256 GB","512 GB"]},
+  {"model":"iPhone 15","on":true,"colours":["Black","Blue","Green","Yellow","Pink"],"storages":["128 GB","256 GB","512 GB"]},
+  {"model":"iPhone 14","on":true,"colours":["Midnight","Starlight","Blue","Purple","Product Red","Yellow"],"storages":["128 GB","256 GB","512 GB"]},
+  {"model":"iPhone 13","on":true,"colours":["Midnight","Starlight","Blue","Pink","Green","Product Red"],"storages":["128 GB","256 GB","512 GB"]}
+ ]
+}

@@ -1,6 +1,6 @@
 // node tools/render.mjs [filter] [outDir]  -> renders every finish to WebP
-import fs from 'node:fs';import {serve,launch,ROOT} from './lib.mjs';
-const all=JSON.parse(fs.readFileSync(ROOT+'/src/data/products.json')).products;const [,,filter='',out=ROOT+'/src/assets/img',max='999']=process.argv;fs.mkdirSync(out,{recursive:true});
+import fs from 'node:fs';import {serve,launch,ROOT} from './lib.mjs';import {catalog} from './catalog.mjs';
+const all=catalog().products;const [,,filter='',out=ROOT+'/src/assets/img',max='999']=process.argv;fs.mkdirSync(out,{recursive:true});
 const {s,url}=await serve();const b=await launch(['--ignore-gpu-blocklist','--enable-gpu']);const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()=='error'&&console.log(m.text()));
 await p.goto(url+'/tools/render/index.html');await p.waitForFunction('window.ready',{timeout:20000});console.log(await p.evaluate('gpu()'));let n=0,t=Date.now();
 const jobs=[];for(const p of all){const o=p.options.find(o=>o.pic);for(const c of o?o.values:[{id:'default'}])for(const v of [...(p.category=='iphone'?['pair','detail']:['pair']),...(p.id=='iphone-17-pro-max'?['hero']:[])])jobs.push([p.id+'_'+c.id+'_'+v,{...p.art,...c.art,whiteFace:p.art.white?.includes(c.id)},c.hex||p.art.tone,v])}

@@ -6,7 +6,10 @@
 
   // A choice is the ids of its options joined with "+". Only choices listed in p.variants are sold.
   const choices = p => Object.keys(p.variants);
-  const has = (p, v) => Object.hasOwn(p.variants, v);
+  const sold = (p, v) => Object.hasOwn(p.variants, v);
+  // Brand New iPhones that are not in stock but can be requested. They have no price, never go in the bag and are not in choices().
+  const requests = p => p.requests || [], isRequest = (p, v) => requests(p).includes(v), ASK = 'Price on request';
+  const has = (p, v) => sold(p, v) || isRequest(p, v);
   const values = (p, v) => has(p, v) ? v.split('+').filter(Boolean).map((id, i) => p.options[i].values.find(x => x.id === id)) : null;
   const optionOf = (p, v, name) => values(p, v)?.[p.options.findIndex(o => o.name === name)];
   const condition = (p, v) => optionOf(p, v, 'Condition')?.name || '';
@@ -18,16 +21,25 @@
   const price = (p, v, full) => p.variants[v].price + (full && boxMode(p, v) === 'choose' ? D.config.fullSetBoxPrice : 0);
   const isFrom = (p, v) => !!p.variants[v]?.from;
   const isOut = (p, v) => !!p.variants[v]?.out;
-  const priceText = (p, v, full) => (isFrom(p, v) ? 'From ' : '') + money(price(p, v, full));
-  const first = (p, list = choices(p)) => list.find(v => !isOut(p, v) && !values(p, v).some(x => x.name === 'Ask the shop')) ?? list.find(v => !isOut(p, v)) ?? list[0];
+  const priceText = (p, v, full) => isRequest(p, v) ? ASK : (isFrom(p, v) ? 'From ' : '') + money(price(p, v, full));
+  const first = (p, list = choices(p)) => list.find(v => !isOut(p, v) && !values(p, v).some(x => x.name === 'Ask the shop')) ?? list.find(v => !isOut(p, v)) ?? list[0] ?? requests(p)[0];
   // Lowest price and whether there are higher ones, for some or all of the choices
   const lowest = (p, list = choices(p)) => { const n = list.map(v => price(p, v)), low = Math.min(...n); return { price: low, from: list.some(v => isFrom(p, v)) || Math.max(...n) > low }; };
-  const lowText = (p, list) => { const l = lowest(p, list); return (l.from ? 'From ' : '') + money(l.price); };
-  // The sold choice nearest to what the customer asked for: keeps option k, then as many of the others as possible
+  const lowText = (p, list = choices(p)) => { if (!list.length) return ASK; const l = lowest(p, list); return (l.from ? 'From ' : '') + money(l.price); };
+  // The choice for the picked option ids. A request has no box, so the ids after the condition do not count for it,
+  // and a Brand New phone in stock is found by colour and storage when its box is not the one in the ids.
+  const resolve = (p, ids) => {
+    const v = ids.join('+'), r = ids.slice(0, 3).join('+'); if (sold(p, v)) return v;
+    return isRequest(p, r) ? r : choices(p).find(c => c.startsWith(r + '+') && condition(p, c) === 'Brand New') ?? v;
+  };
+  // The choice nearest to what the customer asked for: keeps option k, then as many of the others as possible.
+  // An exact request counts, but a tap on a condition goes to a phone in stock when there is one.
   const closest = (p, ids, k = -1) => {
-    if (has(p, ids.join('+'))) return ids.join('+');
+    if (sold(p, ids.join('+'))) return ids.join('+');
+    const r = resolve(p, ids); if (isRequest(p, r) && !(p.options[k]?.name === 'Condition' && choices(p).some(v => v.split('+')[k] === ids[k]))) return r;
     let best = null, top = -1;
-    for (const v of choices(p)) { const x = v.split('+'); if (k >= 0 && x[k] !== ids[k]) continue; const s = x.reduce((n, id, i) => n + (id === ids[i] ? 2 ** (x.length - i) : 0), 0) + (isOut(p, v) ? 0 : .5); if (s > top) { best = v; top = s; } }
+    const look = list => { for (const v of list) { const x = v.split('+'); if (k >= 0 && x[k] !== ids[k]) continue; const s = x.reduce((n, id, i) => n + (id === ids[i] ? 2 ** (x.length - i) : 0), 0) + (isOut(p, v) ? 0 : .5); if (s > top) { best = v; top = s; } } };
+    look(choices(p)); if (!best) look(requests(p));
     return best ?? first(p);
   };
   const say = (o, x) => x.name === 'Ask the shop' ? `${o.name}: ask the shop` : x.name;
@@ -63,14 +75,14 @@
 
   // Prices always come from the catalogue, never from what the browser saved. A bag saved before there was a box choice has no box: device only.
   const lines = () => read().map(x => {
-    const p = byId[x.id], v = String(x.v || ''), known = !!p && has(p, v), box = known && x.box === true && boxMode(p, v) === 'choose';
+    const p = byId[x.id], v = String(x.v || ''), known = !!p && sold(p, v), box = known && x.box === true && boxMode(p, v) === 'choose';
     return { ...x, v, box, p, qty: qty(x.qty), ok: known && !isOut(p, v), problem: !known ? 'No longer in the shop' : isOut(p, v) ? 'Out of stock' : '',
       name: p?.name || 'Unknown item', label: known ? label(p, v, 'Condition', box) : '', condition: known ? condition(p, v) : '', unit: known ? price(p, v, box) : 0, from: known && isFrom(p, v) };
   });
   const total = (l = lines()) => l.reduce((n, x) => n + (x.ok ? x.unit * x.qty : 0), 0);
 
   globalThis.CE = {
-    D, byId, money, has, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, koko, MAX,
+    D, byId, money, ASK, has, sold, requests, isRequest, resolve, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, koko, MAX,
     bag: {
       lines, total,
       count: () => lines().reduce((n, l) => n + l.qty, 0),
@@ -78,7 +90,7 @@
       totalText: () => (lines().some(l => l.ok && l.from) ? 'From ' : '') + money(total()),
       ready: () => { const l = lines(); return l.length > 0 && l.every(x => x.ok); },
       add(id, v, note = '', box = false) {
-        const p = byId[id]; if (!p || !has(p, v) || isOut(p, v)) return false;
+        const p = byId[id]; if (!p || !sold(p, v) || isOut(p, v)) return false;
         const a = read(), n = { id, v, note, ...(box && boxMode(p, v) === 'choose' && { box: true }) }, hit = a.find(x => same(x, n));
         if (hit) hit.qty = qty(hit.qty + 1); else a.push({ ...n, qty: 1 });
         write(a); return true;

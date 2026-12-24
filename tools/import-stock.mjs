@@ -1,9 +1,7 @@
 // node tools/import-stock.mjs  -> writes src/data/products.json from the shop's lists, then run: node build.mjs
 // Only rows with status "include" are used. Anything unclear stops the import, so nothing wrong reaches the site.
-import fs from 'node:fs';import path from 'node:path';import {csv,names,need,FILES} from './stock.mjs';
+import fs from 'node:fs';import path from 'node:path';import {csv,names,need,FILES} from './stock.mjs';import {slug,mix} from './catalog.mjs';
 need();const DATA=path.join(import.meta.dirname,'../src/data'),N=names(),{models}=JSON.parse(fs.readFileSync(path.join(DATA,'phones.json'),'utf8')),bad=[];
-const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const mix=(h,t=.86,to=[238,238,237])=>'#'+[1,3,5].map((i,k)=>Math.round(parseInt(h.slice(i,i+2),16)*(1-t)+to[k]*t).toString(16).padStart(2,'0')).join('');
 const live=(f)=>csv(f).filter(r=>r.status==='include'),rupees=(r,name)=>{const n=+r.price_lkr;if(!(n>0))bad.push(`No price: ${name}`);return n};
 const add=(map,key,price,inStock)=>{const x=map.get(key)||map.set(key,[]).get(key);x.push({price,inStock})};
 // The same choice at several prices shows the lowest one with "From". It is out of stock only when no unit is left.

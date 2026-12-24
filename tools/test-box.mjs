@@ -36,7 +36,7 @@ const all=await p.evaluate(()=>CE.D.products.filter(q=>q.category==='iphone').fl
 for(const [id,v,price,from] of all){const can=/\+used(\+ask-the-shop)?$/.test(v);await go(`product-${id}.html?v=${v}`);const a=await t('#price'),s=await shown('#box-pick');if(can){normal++;await pick('box','full')}is(`${id} ${v}`,[a,s,await t('#price')],[(from?'From ':'')+rs(price),can,(from?'From ':'')+rs(price+(can?FEE:0))])}
 is('phones with the choice',[all.length,normal],[59,53]);
 // Cards and search stay at the device only price
-await go('shop.html?category=iphone');is('cards',await p.$$eval('#grid .card[data-category=iphone]',a=>a.filter(x=>!x.querySelector('.card-price').textContent.endsWith(CE.money(Math.min(...Object.values(CE.byId[x.dataset.id].variants).map(v=>v.price))))).length),0);
+await go('shop.html?category=iphone');is('cards',await p.$$eval('#grid .card[data-category=iphone]',a=>a.filter(x=>CE.choices(CE.byId[x.dataset.id]).length?!x.querySelector('.card-price').textContent.endsWith(CE.money(Math.min(...Object.values(CE.byId[x.dataset.id].variants).map(v=>v.price)))):x.querySelector('.card-price').textContent!=='Price on request').length),0);
 
 // Bag: one phone, both ways, on two lines
 const fresh=x=>p.evaluate(x=>{localStorage.clear();sessionStorage.clear();if(x)localStorage.setItem('cellexpress-bag',JSON.stringify(x))},x);
