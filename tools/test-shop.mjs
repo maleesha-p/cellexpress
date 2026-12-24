@@ -1,4 +1,4 @@
-// node tools/test-shop.mjs <browse|cart|checkout>  real clicks and keys over file://
+// node tools/test-shop.mjs <browse|glass|cart|checkout>  real clicks and keys over file://
 // WhatsApp links are caught and answered with a blank page here. Nothing is sent.
 import fs from 'node:fs';import {pathToFileURL} from 'node:url';import {launch,ROOT} from './lib.mjs';
 const part=process.argv[2],base=pathToFileURL(ROOT+'/site/').href,b=await launch();let n=0,fails=0;const errs=[];
@@ -14,10 +14,27 @@ const fresh=async a=>{await go('warranty.html');await p.evaluate(x=>{sessionStor
 const cards=()=>p.$$eval('#grid .card',c=>c.filter(x=>x.getClientRects().length).map(x=>x.querySelector('.card-name').textContent.trim()));
 const windows=()=>p.evaluate(()=>window.__opened);await p.evaluateOnNewDocument(()=>{window.__opened=0;window.open=()=>{window.__opened++;return null}});
 
+// Every tempered glass row in stock: its page, price and KOKO. Then the category, the finder, search, bag and order text
+if(part==='glass'){
+ const {csv,names,need}=await import('./stock.mjs');need();const N=names(),rows=csv('cellexpress-pos-tempered-glass.csv').filter(r=>+r.units>0),rs=x=>'Rs '+x.toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:x%1?2:0}),seen=new Map();
+ const digits=s=>s.toLowerCase().replace(/iphone|galaxy|\(.*?gen.*?\)|^ip |^sa /g,'').replace(/[^a-z0-9]/g,'').replace('17air','air');
+ await go('shop.html');const list=await p.evaluate(()=>CE.D.products.filter(q=>q.category==='glass').flatMap(q=>CE.choices(q).map(v=>({id:q.id,v,label:v?q.options[0].values.find(x=>x.id===v).name:''}))));
+ for(const c of list){await go(`product-${c.id}.html?v=${c.v}`);const row=rows.filter(r=>{const [id,fixed]=N.glass[r.product];return id===c.id&&(!c.v||digits((fixed||r.variation.replace('Model-',''))+(/-(Black|White)$/.exec(r.sku)?.[1]||''))===digits(c.label))});
+  row.forEach(r=>seen.set(r.sku,1));is(`${c.id} ${c.v}`,[row.length>0,await t('#price'),await t('#koko'),await t('#stock'),c.v?await val('select[name=o0],input[name=o0]:checked,input[name=o0][type=hidden]'):''],[true,...new Set(row.map(r=>rs(+r.price_lkr))),rs(Math.round(row[0]?.price_lkr*38)/100)+' x 3','In stock',c.v])}
+ is('every row in stock has a page',rows.filter(r=>!seen.has(r.sku)).map(r=>r.sku+r.variation),[]);console.log(`  ${rows.length} rows in stock, ${list.length} choices on ${new Set(list.map(x=>x.id)).size} pages`);
+ await go('shop.html?category=glass');is('category',[await t('h1'),(await cards()).length],['Tempered glass',new Set(list.map(x=>x.id)).size]);is('no quantity shown',await p.evaluate(()=>/\d+ (in stock|left|units|pcs)/i.test(document.querySelector('main').innerText)),false);
+ const wrong=await p.evaluate(()=>{const s=document.querySelector('select[name=for]'),bad=[];for(const o of s.options){if(!o.value||o.value==='other')continue;s.value=o.value;s.dispatchEvent(new Event('input',{bubbles:true}));for(const x of document.querySelectorAll('#grid .card')){const q=CE.byId[x.dataset.id],fit=q.category==='glass'&&CE.fits(q,o.value).length>0;if(fit===x.hidden)bad.push(o.value+' '+q.id)}}return bad});is('finder shows only glass that fits',wrong,[]);
+ await p.select('select[name=for]','iphone-13');is('finder links open a choice that fits',await p.$$eval('#grid .card',c=>{const a=c.filter(x=>!x.hidden);return a.length>3&&a.every(x=>CE.fits(CE.byId[x.dataset.id],'iphone-13').includes(new URL(x.href).searchParams.get('v')))}),true);
+ await p.select('select[name=for]','other');is('Samsung and Pixel glass',(await cards()).filter(x=>/Pixel|Galaxy|S25/.test(x)).length>=2,true);
+ await go('shop.html');await p.type('input[name=q]','tempered');is('search tempered',(await cards()).length>=20,true);await p.$eval('input[name=q]',e=>e.value='');await p.type('input[name=q]','super d');is('search super d',(await cards()).includes('Super D Tempered Glass'),true);
+ await fresh();await go('product-super-d-glass.html');const choice=list.find(x=>x.id==='super-d-glass'&&/13 \//.test(x.label)&&/14/.test(x.label));await p.select('#o0',choice.v);const cash=await t('#price');await p.click('#add');is('bag count',await t('#bag-count'),'1');await go('cart.html');is('bag line',await p.evaluate(([a,b,c])=>[a,b,c].map(x=>document.querySelector('main').innerText.includes(x)),['Super D Tempered Glass',choice.label,cash]),[true,true,true]);
+ await go('checkout.html');await pick('method','pickup');await p.type('[name=name]','Test Person');await p.type('[name=phone]','0771234567');const m=await order(()=>p.click('#checkout button[type=submit]'));is('order text',['Super D Tempered Glass',choice.label,'Total: '+cash].filter(x=>!m.includes(x)),[]);console.log(m.split('\n').map(x=>'  | '+x).join('\n'));
+}
+
 if(part==='browse'){
  const total=await go('shop.html').then(()=>p.evaluate(()=>CE.D.products.length));is('all products',(await cards()).length,total);is('count text',await t('#result-count'),`${total} products`);
  for(const [c,k] of await p.evaluate(()=>CE.D.categories.map(c=>[c.id,CE.D.products.filter(p=>p.category===c.id).length]))){await pick('category',c);is('filter '+c,(await cards()).length,k)}
- await pick('category','camera');is('address keeps filter',p.url().includes('category=camera'),true);await pick('category','all');
+ await pick('category','accessories');is('accessories is everything but the phones',(await cards()).length,total-22);await pick('category','camera');is('address keeps filter',p.url().includes('category=camera'),true);await pick('category','all');
  const prices=()=>p.$$eval('#grid .card',c=>c.filter(x=>!x.hidden).map(x=>+x.dataset.price));
  await p.select('select[name=sort]','low');let a=await prices();is('sort low',a,[...a].sort((x,y)=>x-y));await p.select('select[name=sort]','high');a=await prices();is('sort high',a,[...a].sort((x,y)=>y-x));is('dearest first',a[0],375000);
  await p.select('select[name=sort]','name');const nm=await cards();is('sort name',nm,[...nm].sort((x,y)=>x.localeCompare(y)));await p.select('select[name=sort]','featured');is('sort shop order',(await cards())[0],'iPhone 17 Pro Max');

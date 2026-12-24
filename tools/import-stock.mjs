@@ -24,10 +24,10 @@ for(const m of models){
 }
 for(const r of rows)if(!models.some(m=>m.name===r.model))bad.push(`Model "${r.model}" is not in phones.json`);
 // Accessories. "iP 12/12 Pro" is one item that fits both; "iP 12/iP 13" is two choices.
-const LINE=['iPhone 17 Pro Max','iPhone 17 Pro','iPhone 17','iPhone Air','iPhone 16 Pro Max','iPhone 16 Pro','iPhone 16 Plus','iPhone 16','iPhone 16e','iPhone 15 Pro Max','iPhone 15 Pro','iPhone 15 Plus','iPhone 15','iPhone 14 Pro Max','iPhone 14 Pro','iPhone 14 Plus','iPhone 14','iPhone 13 Pro Max','iPhone 13 Pro','iPhone 13','iPhone 13 mini','iPhone 12 Pro Max','iPhone 12 Pro','iPhone 12','iPhone 12 mini','iPhone 11 Pro Max','iPhone 11 Pro','iPhone 11','iPhone XS Max','iPhone XS','iPhone XR','iPhone X','iPhone SE 2','iPhone 8 Plus','iPhone 8','iPhone 7 Plus','iPhone 7','iPhone 6s','iPhone 6'];
+const LINE=['iPhone 17 Pro Max','iPhone 17 Pro','iPhone 17','iPhone Air','iPhone 16 Pro Max','iPhone 16 Pro','iPhone 16 Plus','iPhone 16','iPhone 16e','iPhone 15 Pro Max','iPhone 15 Pro','iPhone 15 Plus','iPhone 15','iPhone 14 Pro Max','iPhone 14 Pro','iPhone 14 Plus','iPhone 14','iPhone 13 Pro Max','iPhone 13 Pro','iPhone 13','iPhone 13 mini','iPhone 12 Pro Max','iPhone 12 Pro','iPhone 12','iPhone 12 mini','iPhone 11 Pro Max','iPhone 11 Pro','iPhone 11','iPhone XS Max','iPhone XS','iPhone XR','iPhone X','iPhone SE 3','iPhone SE 2','iPhone 8 Plus','iPhone 8','iPhone 7 Plus','iPhone 7','iPhone 6s','iPhone 6 Plus','iPhone 6'];
 const groups=t=>{const out=[];for(const x of t.split('/').map(s=>s.trim()).filter(Boolean)){if(/^(iP|Pixel|Galaxy|Cable) ?/.test(x)||!out.length)out.push([x]);else out.at(-1).push(x)}return out};
 const model=t=>{const g=groups(t);if(g.length!==1)bad.push(`Not one model: ${t}`);if(!/^iP /.test(t))return {name:t.replace(/(Pixel \d)(Pro)/,'$1 $2').replace('6A','6a')};
- const tidy=s=>s.replace(/^iP /,'').replace(/ ?Pro ?Max$/i,' Pro Max').replace(/(\d)(Pro|Plus)/,'$1 $2').replace(/^Xs/,'XS').replace('Mini','mini').trim();
+ const tidy=s=>s.replace(/^iP /,'').replace(/ ?Pro ?Max$/i,' Pro Max').replace(/(\d)(Pro|Plus)/,'$1 $2').replace(/^Xs/,'XS').replace(/^SE(\d)/,'SE $1').replace('Mini','mini').trim();
  const base=tidy(g[0][0]),short=g[0].map((s,i)=>i&&s==='Max'?base+' Max':tidy(s)),fits=short.map(s=>s==='SE'?'iPhone SE 2':s==='17 Air'?'iPhone Air':'iPhone '+s);
  for(const f of fits)if(!LINE.includes(f))bad.push(`Unknown iPhone "${f}" in ${t}`);return {name:base==='17 Air'?'iPhone Air':'iPhone '+short.join(' / '),fits:fits.map(slug)}};
 const value=(option,t)=>option==='Model'&&/^(iP|Pixel) /.test(t)?model(t):{name:option==='Capacity'?t.replace(/(\d)GB/,'$1 GB'):N.choiceNames[t]||t};
@@ -38,6 +38,15 @@ for(const r of live(FILES[1])){
  const [id,set={},list]=rule,g=goods.get(id);if(!g){bad.push(`Rule for "${r.product}" names a missing product ${id}`);continue}
  if(list&&!r.options_in_stock)bad.push(`The options column is empty: ${r.product}`);const cells=list==='Model'||list==='Cable'?groups(r.options_in_stock).map(x=>x.join('/')):list?r.options_in_stock.split('/').map(s=>s.trim()):[''],price=rupees(r,r.product);
  for(const cell of [...new Set(cells)]){const key=(g.p.options||[]).map((o,i)=>{const v=value(o,o===list?cell:set[o]||(bad.push(`${r.product}: no ${o}`),'?'));g.values[i].set(slug(v.name),{id:slug(v.name),...v});return slug(v.name)}).join('+');add(g.map,key,price,r.units===undefined||r.units===''||+r.units>0)}
+}
+// Tempered glass: one row for each model, and the end of the shop's code says black or white. "SA A05" and "S24 Ultra" are Samsung Galaxy phones.
+const glassName=t=>{if(!/^iP /.test(t))return {name:/^Pixel /.test(t)?t.replace(/\s*\/\s*/g,' / ').replace(/(\d)Pro/,'$1 Pro'):t.replace(/^SA (?=[AM]\d)|^(?=S\d)/,'Galaxy ')};const m=model(t);return N.glassFits[t]?{...m,fits:N.glassFits[t]}:m};
+for(const r of live(FILES[3])){
+ const [id,fixed]=N.glass[r.product]||[],g=goods.get(id);if(!g){bad.push(`No public name for the glass "${r.product}" (add it to "glass" in ${FILES[2]})`);continue}
+ if(!(+r.units>0))bad.push(`Glass marked include with no stock: ${r.product} ${r.variation}`);const price=rupees(r,r.product);
+ if(!g.p.options){if(r.variation)bad.push(`${r.product}: "${r.variation}" has no choice to go to`);add(g.map,'',price,true);continue}
+ const label=fixed||r.variation.replace(/^Model-/,'');if(!label){bad.push(`${r.product}: no model`);continue}
+ const v=glassName(label),tone=/-(Black|White)$/.exec(r.sku)?.[1];if(!/^(iPhone|Galaxy|Pixel) /.test(v.name))bad.push(`Unknown phone "${label}": ${r.product}`);if(tone)v.name+=', '+tone;g.values[0].set(slug(v.name),{id:slug(v.name),...v});add(g.map,slug(v.name),price,true)
 }
 const extras=[];
 for(const {p,map,values} of goods.values()){if(!map.size)continue;const {options:names=[],values:more={},art,...pub}=p;
@@ -50,4 +59,4 @@ const categories=JSON.parse(fs.readFileSync(path.join(DATA,'categories.json'),'u
 const devices=LINE.map(n=>({id:slug(n),name:N.phoneNames[n]||n})).filter(d=>extras.some(p=>p.options.some(o=>o.values.some(v=>v.fits?.includes(d.id)))));
 const products=[...phones,...extras].sort((a,b)=>categories.findIndex(c=>c.id===a.category)-categories.findIndex(c=>c.id===b.category));
 fs.writeFileSync(path.join(DATA,'products.json'),`{\n"note":"Written by tools/import-stock.mjs from the shop's own list. Do not edit by hand. variants holds every choice that is sold, with its price in rupees; from means the shop has that choice at more than one price and this is the lowest.",\n"categories":${JSON.stringify(categories)},\n"devices":${JSON.stringify(devices)},\n"products":[\n${products.map(p=>JSON.stringify(p)).join(',\n')}\n]}\n`);
-const v=products.flatMap(p=>Object.values(p.variants));console.log(`${rows.length} phones as ${phones.length} models, ${live(FILES[1]).length} accessory rows as ${extras.length} products, ${v.length} choices, ${v.filter(x=>x.from).length} with more than one price`);
+const v=products.flatMap(p=>Object.values(p.variants));console.log(`${rows.length} phones as ${phones.length} models, ${live(FILES[1]).length} accessory rows and ${live(FILES[3]).length} glass rows as ${extras.length} products, ${v.length} choices, ${v.filter(x=>x.from).length} with more than one price`);

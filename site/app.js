@@ -82,15 +82,16 @@
 
   // Shop: filter, search and sort the cards that are already in the page
   if (page === 'shop') {
+    const FOR = ['all', 'accessories', 'cases', 'camera', 'glass'], inside = (c, x) => c === 'all' || (c === 'accessories' ? x !== 'iphone' : x === c); // accessories is everything but the phones
     const grid = $('#grid'), cards = $$('.card', grid), f = $('#filters');
     const want = query.get('category'); if (want && $(`input[value="${CSS.escape(want)}"]`, f)) $(`input[value="${CSS.escape(want)}"]`, f).checked = true;
     if (query.get('q')) f.q.value = query.get('q');
     for (const k of ['for', 'condition']) { const x = query.get(k); if (x && [...f[k].options].some(o => o.value === x)) f[k].value = x; }
     const base = new Map(cards.map(x => [x, { price: x.dataset.price, stock: x.dataset.stock, href: x.getAttribute('href'), text: $('.card-price', x).textContent, cond: $('.card-cond', x)?.textContent }]));
     const run = () => {
-      const c = f.category.value, dev = ['all', 'cases', 'camera'].includes(c) ? f.for.value : '', con = c === 'iphone' ? f.condition.value : '', q = f.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), s = f.sort.value; let n = 0;
+      const c = f.category.value, dev = FOR.includes(c) ? f.for.value : '', con = c === 'iphone' ? f.condition.value : '', q = f.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), s = f.sort.value; let n = 0;
       const by = { featured: (a, b) => a.dataset.i - b.dataset.i, low: (a, b) => a.dataset.price - b.dataset.price || a.dataset.i - b.dataset.i, high: (a, b) => b.dataset.price - a.dataset.price || a.dataset.i - b.dataset.i, name: (a, b) => a.dataset.name.localeCompare(b.dataset.name) };
-      $('#for-box').hidden = !['all', 'cases', 'camera'].includes(c); $('#condition-box').hidden = c !== 'iphone';
+      $('#for-box').hidden = !FOR.includes(c); $('#condition-box').hidden = c !== 'iphone';
       // With a phone or condition chosen, each card shows the price and link of the choices that match
       for (const x of cards) {
         const p = CE.byId[x.dataset.id], b = base.get(x); let list = CE.choices(p);
@@ -100,15 +101,18 @@
         x.setAttribute('href', on && dev !== 'other' ? `product-${p.id}.html?v=${CE.first(p, list)}` : b.href);
         if (b.stock === 'yes') $('.card-price', x).textContent = on ? CE.lowText(p, list) : b.text; if (b.cond) $('.card-cond', x).textContent = con || b.cond;
       }
-      cards.sort(by[s]).forEach(x => { x.hidden = !(x.dataset.fit === 'yes' && (c === 'all' || x.dataset.category === c) && (!f.stock.checked || x.dataset.stock === 'yes') && q.every(w => x.dataset.search.includes(w))); if (!x.hidden) n++; });
+      cards.sort(by[s]).forEach(x => { x.hidden = !(x.dataset.fit === 'yes' && inside(c, x.dataset.category) && (!f.stock.checked || x.dataset.stock === 'yes') && q.every(w => x.dataset.search.includes(w))); if (!x.hidden) n++; });
       const focus = document.activeElement; grid.append(...cards); if (focus !== document.activeElement) focus.focus();
       $('#result-count').textContent = `${n} ${n === 1 ? 'product' : 'products'}`; $('#none').hidden = n > 0;
-      const cat = D.categories.find(x => x.id === c); $('h1').textContent = cat ? cat.name : 'Shop'; $('#blurb').textContent = cat ? cat.blurb : f.dataset.blurb;
+      const cat = c === 'accessories' ? { name: 'Accessories', blurb: f.dataset.accessories } : D.categories.find(x => x.id === c); $('h1').textContent = cat ? cat.name : 'Shop'; $('#blurb').textContent = cat ? cat.blurb : f.dataset.blurb;
+      const here = c === 'all' ? '' : c === 'iphone' ? c : 'accessories'; $$('#nav a').forEach(a => a.getAttribute('href') === 'shop.html?category=' + here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
       const u = new URLSearchParams(); if (c !== 'all') u.set('category', c); if (q.length) u.set('q', f.q.value.trim()); if (dev) u.set('for', dev); if (con) u.set('condition', con);
       try { history.replaceState(null, '', location.pathname + (u.size ? '?' + u : '')); } catch {}
     };
     f.addEventListener('input', () => { run(); if (!calm.matches && grid.animate) grid.animate({ opacity: [.35, 1] }, { duration: 260, easing: 'ease' }); }); f.addEventListener('submit', e => e.preventDefault());
     $('#clear').addEventListener('click', () => { f.reset(); run(); f.q.focus(); }); run();
+    // On a small screen the categories are one row: start at the chosen one, so the next ones show
+    const row = $('.chips', f), now = $(':checked', row).parentElement; if (row.scrollWidth > row.clientWidth) row.scrollLeft = now.offsetLeft - row.offsetLeft - 20;
   }
 
   // Product
@@ -297,7 +301,8 @@
     const sold = (p, list) => list.filter(v => !CE.isOut(p, v)), cheap = (p, list) => list.reduce((a, b) => CE.price(p, b) < CE.price(p, a) ? b : a);
     const rowsOf = pairs => pairs.map(([p, list]) => ({ p, list: sold(p, list) })).filter(x => x.list.length).map(x => ({ ...x, low: CE.price(x.p, cheap(x.p, x.list)) })).sort((a, b) => a.low - b.low);
     const coversFor = q => rowsOf(D.products.filter(p => p.cover).map(p => [p, CE.fits(p, q.id)]));
-    const suits = q => rowsOf(D.products.filter(p => !p.cover && p.category !== 'iphone').map(p => [p, p.category === 'camera' || p.category === 'cases' ? CE.fits(p, q.id) : CE.choices(p).filter(v => plugs(p, v).includes(q.conn))]));
+    const glassFor = q => rowsOf(D.products.filter(p => p.category === 'glass').map(p => [p, CE.fits(p, q.id)]));
+    const suits = q => rowsOf(D.products.filter(p => !p.cover && p.category !== 'iphone' && p.category !== 'glass').map(p => [p, p.category === 'camera' || p.category === 'cases' ? CE.fits(p, q.id) : CE.choices(p).filter(v => plugs(p, v).includes(q.conn))]));
     // Items with no plug or model in the list. With a phone chosen, memory cards and drives are left out too.
     const general = q => rowsOf(D.products.filter(p => ['charging', 'cables', 'power', 'audio', 'car', ...(q ? [] : ['storage'])].includes(p.category)).map(p => [p, CE.choices(p).filter(v => !q || !plugs(p, v).length)]));
 
@@ -314,7 +319,7 @@
     const error = t => { $('#amount-error').textContent = t; $('#amount-error').hidden = !t; input.setAttribute('aria-invalid', !!t); };
     function use(n) {
       error(''); s.amount = n; input.value = n0(n); slide.value = n; slide.setAttribute('aria-valuetext', money(n)); limit = PAGE;
-      const q = phone(); if (q && q.price > n) { s.phone = ''; s.box = false; s.items = s.items.filter(x => CE.byId[x.id].category !== 'cases' && CE.byId[x.id].category !== 'camera'); say(`${q.p.name} is over this budget, so it was taken out of your set.`); }
+      const q = phone(); if (q && q.price > n) { s.phone = ''; s.box = false; s.items = s.items.filter(x => !['cases', 'camera', 'glass'].includes(CE.byId[x.id].category)); say(`${q.p.name} is over this budget, so it was taken out of your set.`); }
       draw();
     }
     const submit = () => {
@@ -354,7 +359,7 @@
       // Another phone starts at its device only price again, so the box never adds to it unasked
       const was = s.phone, had = full(); s.phone = key; s.box = false; const q = phone();
       // Keep only what also suits the new phone
-      const ok = [...coversFor(q.p), ...suits(q.p), ...general(q.p)], gone = s.items.filter(x => !ok.some(r => r.p.id === x.id && r.list.includes(x.v)));
+      const ok = [...coversFor(q.p), ...glassFor(q.p), ...suits(q.p), ...general(q.p)], gone = s.items.filter(x => !ok.some(r => r.p.id === x.id && r.list.includes(x.v)));
       s.items = s.items.filter(x => !gone.includes(x));
       if (was.split('|')[0] !== q.p.id) build(); refresh();
       say(`${q.p.name} chosen${had && boxMode(q) === 'choose' ? ', device only' : ''}. ${leftText()}.${gone.length ? ` Taken out because ${gone.length === 1 ? 'it does' : 'they do'} not suit this phone: ${gone.map(x => CE.byId[x.id].name).join(', ')}.` : ''}`);
@@ -383,8 +388,8 @@
     }
     function build() {
       const q = phone()?.p;
-      boxes = [box('covers', q ? coversFor(q) : [], Infinity), box('suits', q ? suits(q) : [], Infinity), box('general', general(q), SOME)];
-      if (q) { $('#covers h2').textContent = `Back covers for ${q.name}`; $('#suits h2').textContent = `Accessories for ${q.name}`; $('#suits .hint').textContent = `Lens guards listed for this model, and items with the ${PLUG[q.conn]} connector it uses.`; }
+      boxes = [box('covers', q ? coversFor(q) : [], Infinity), box('glass', q ? glassFor(q) : [], SOME), box('suits', q ? suits(q) : [], Infinity), box('general', general(q), SOME)];
+      if (q) { $('#covers h2').textContent = `Back covers for ${q.name}`; $('#glass h2').textContent = `Tempered glass for ${q.name}`; $('#suits h2').textContent = `Accessories for ${q.name}`; $('#suits .hint').textContent = `Lens guards listed for this model, and items with the ${PLUG[q.conn]} connector it uses.`; }
       $('#general .hint').textContent = q ? 'Not made for one model. If you are not sure it suits your phone, ask us.' : 'These do not need a phone from this page. For cables, check the connector on your phone.';
     }
     const leftText = () => { const n = left(), from = fromAny(); return n < 0 ? `${from ? 'At least ' : ''}${money(-n)} over your budget` : `${from && n ? 'Up to ' : ''}${money(n)} left from your budget`; };
@@ -401,7 +406,7 @@
           const m = model(r.p, r.v); r.listed.hidden = !q || !m || m === q.p.name || b.id === 'general' || r.pick?.tagName === 'P' && r.pick.textContent.includes(m); r.listed.textContent = `Listed for ${m}`;
           r.button.textContent = on ? 'Take out' : 'Add to set'; r.button.setAttribute('aria-label', `${on ? 'Take out' : 'Add to set'}: ${r.p.name}`); r.button.classList.toggle('quiet', on);
         }
-        const low = b.rows.length ? Math.min(...b.rows.filter(r => !s.items.some(x => x.id === r.p.id)).map(r => r.low)) : 0, what = b.id === 'covers' ? 'cover' : 'accessory', many = k => k === 1 ? what : what === 'cover' ? 'covers' : 'accessories';
+        const low = b.rows.length ? Math.min(...b.rows.filter(r => !s.items.some(x => x.id === r.p.id)).map(r => r.low)) : 0, what = { covers: 'cover', glass: 'tempered glass' }[b.id] || 'accessory', many = k => ({ covers: ['cover', 'covers'], glass: ['glass item', 'glass items'] }[b.id] || ['accessory', 'accessories'])[k === 1 ? 0 : 1];
         const note = $('.note', b.el), toggle = $('.show-over', b.el), all = $('.show-all', b.el);
         note.textContent = !b.rows.length ? `Our list has no ${what} made for this phone today. Ask us on WhatsApp.` : shown || more || !over ? '' : `${n > 0 ? `You have ${money(n)} left. The lowest price here is ${money(low)}` : `Your budget is used up. The lowest price here is ${money(low)}`}, so nothing${s.items.length ? ' more' : ''} here fits your budget. You can still look.`;
         note.hidden = !note.textContent; toggle.hidden = !over; toggle.textContent = b.over ? 'Hide what goes over my budget' : `Show ${over} ${many(over)} over my budget`; toggle.setAttribute('aria-expanded', b.over);

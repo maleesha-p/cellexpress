@@ -1,6 +1,7 @@
 [
  { "id": "iphone", "name": "iPhone", "blurb": "Pick a colour, then the storage you need. Each phone is marked Used or Brand New." },
  { "id": "cases", "name": "Cases and straps", "blurb": "Choose your iPhone to see the cases that fit it." },
+ { "id": "glass", "name": "Tempered glass", "blurb": "Choose your phone to see the glass that fits it." },
  { "id": "camera", "name": "Camera protection", "blurb": "Choose your iPhone to see the lens guards that fit it." },
  { "id": "charging", "name": "Charging", "blurb": "Plugs, a wireless charger and a power socket." },
  { "id": "cables", "name": "Cables", "blurb": "USB-C, Lightning and Micro USB." },

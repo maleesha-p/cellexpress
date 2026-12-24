@@ -24,6 +24,7 @@ for (const p of products) {
   if (new Set(used).size !== used.length) bad.push(`${p.id}: the same used phone is listed with and without its box`);
   for (const n of picturesOf(p)) for (const z of ['', '-s']) if (!fs.existsSync(path.join(SRC, `assets/img/${n}${z}.webp`))) bad.push(`missing picture ${n}${z}.webp (run node tools/render.mjs)`);
 }
+if (categories[0].id !== 'iphone') bad.push('categories.json: iPhone must be the first category');
 if (!(cfg.fullSetBoxPrice > 0)) bad.push('config.json: fullSetBoxPrice is not an amount');
 if (bad.length) { console.error('Not built:\n- ' + bad.join('\n- ')); process.exit(1); }
 
@@ -36,7 +37,7 @@ const pic = (p, view = 'pair', o = {}) => { const s = o.sw || CE.picture(p, firs
   return `<img ${o.id ? `id="${o.id}" ` : ''}src="${b}-s.webp" srcset="${b}-s.webp ${a}w, ${b}.webp ${z}w" sizes="${o.sizes || '(max-width:700px) 50vw, 25vw'}" width="${z}" height="${z}" alt="${o.alt === '' ? '' : e(`Illustration of ${p.name}${c ? ' in ' + c.name : ''}`)}" data-sw="${s}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
 const stageOf = p => CE.stage(p, first(p));
 const conditions = p => p.options.find(o => o.name === 'Condition')?.values.map(v => v.name) || [];
-const fitsOf = p => [...new Set([...devices.map(d => d.id).filter(d => CE.fits(p, d).length), ...(['cases', 'camera'].includes(p.category) && /Galaxy|Pixel/.test(p.name + p.options.map(o => o.values.map(v => v.name)).join()) ? ['other'] : [])])];
+const fitsOf = p => [...new Set([...devices.map(d => d.id).filter(d => CE.fits(p, d).length), ...(['cases', 'camera', 'glass'].includes(p.category) && /Galaxy|Pixel/.test(p.name + p.options.map(o => o.values.map(v => v.name)).join()) ? ['other'] : [])])];
 const deviceOptions = devices.map(d => `<option value="${d.id}">${d.name}</option>`).join('') + '<option value="other">Samsung or Pixel</option>';
 const anyStock = p => choices(p).some(v => !isOut(p, v));
 const wait = t => `<span class="wait">${t}</span>`;
@@ -47,7 +48,7 @@ const intl = n => n.replace(/\D/g, '').replace(/^0/, '94'); // 070 389 3033 beco
 const tel = cfg.phone ? `tel:+${intl(cfg.phone)}` : null;
 const waLink = (n, t = '') => `https://wa.me/${intl(n)}${t && '?text=' + encodeURIComponent(t)}`, hello = `Hello ${cfg.name}, I have a question.`;
 const out = 'target="_blank" rel="noopener"';
-const NAV = [['shop.html?category=iphone', 'iPhone'], ['shop.html?category=charging', 'Charging'], ['shop.html?category=audio', 'Audio'], ['shop.html?category=cases', 'Cases'], ['budget.html', 'Budget'], ['compare.html', 'Compare'], ['store.html', 'Store']];
+const NAV = [['shop.html?category=iphone', 'iPhone'], ['shop.html?category=accessories', 'Accessories'], ['budget.html', 'Budget'], ['compare.html', 'Compare'], ['store.html', 'Store']];
 function layout({ file, name, title, desc, body, ld, attrs = '' }) {
   const here = cfg.siteUrl ? new URL(file === 'index.html' ? '' : file, cfg.siteUrl).href : null;
   return `<!doctype html>
@@ -74,7 +75,7 @@ ${cfg.preview ? `<p class="notice">Preview. The shop has not approved this websi
 <header class="head">
 <a class="mark" href="index.html" aria-label="${cfg.name}, home"><img src="assets/brand/mark-black.png" width="160" height="106" alt=""></a>
 <button id="menu-button" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${h === file ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+<nav id="nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${h === 'budget.html' ? ' class="nav-budget"' : ''}${h === file ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 <a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a>
 </header>
 <main id="main" tabindex="-1">
@@ -83,11 +84,11 @@ ${body}
 <footer class="foot">
 <div class="foot-in">
 <img class="foot-logo" src="assets/brand/logo-white.png" width="720" height="422" alt="${cfg.name}. ${cfg.tagline}" loading="lazy">
-<nav aria-label="Shop"><h2>Shop</h2><a href="shop.html">All products</a>${categories.map(c => `<a href="shop.html?category=${c.id}">${c.name}</a>`).join('')}<a href="budget.html">Shop by budget</a><a href="compare.html">Compare iPhone</a></nav>
+<nav class="foot-list" aria-label="Shop"><h2>Shop</h2><a href="shop.html">All products</a><a href="shop.html?category=iphone">iPhone</a><a href="shop.html?category=accessories">Accessories</a><a href="shop.html?category=glass">Tempered glass</a><a href="shop.html?category=cases">Cases and straps</a><a href="shop.html?category=charging">Charging</a><a href="budget.html">Shop by budget</a><a href="compare.html">Compare iPhone</a></nav>
 <nav aria-label="Help"><h2>Help</h2><a href="store.html">Store and contact</a><a href="delivery.html">Delivery</a><a href="returns.html">Returns</a><a href="warranty.html">Warranty</a><a href="privacy.html">Privacy</a></nav>
-${address ? `<div class="foot-shop"><h2>Visit</h2><p>${e(cfg.address.street)}<br>${e(cfg.address.city)} ${e(cfg.address.postcode)}</p><p>${e(cfg.hours).replace(', ', '<br>')}</p><a href="${tel}">${e(cfg.phone)}</a>${cfg.whatsapp ? `<a href="${waLink(cfg.whatsapp, hello)}" ${out}>${e(cfg.whatsapp)} (WhatsApp)</a>` : ''}<a href="mailto:${e(cfg.email)}">${e(cfg.email)}</a>${cfg.instagram ? `<a href="${e(cfg.instagram)}" ${out}>Instagram</a>` : ''}</div>` : ''}
+${address ? `<div class="foot-shop"><h2>Visit</h2><div><p>${e(cfg.address.street)}<br>${e(cfg.address.city)} ${e(cfg.address.postcode)}</p><p>${e(cfg.hours).replace(', ', '<br>')}</p></div><div><a href="${tel}">${e(cfg.phone)}</a>${cfg.whatsapp ? `<a href="${waLink(cfg.whatsapp, hello)}" ${out}>${e(cfg.whatsapp)} (WhatsApp)</a>` : ''}<a href="mailto:${e(cfg.email)}">${e(cfg.email)}</a>${cfg.instagram ? `<a href="${e(cfg.instagram)}" ${out}>Instagram</a>` : ''}</div></div>` : ''}
 </div>
-<p class="legal">${cfg.name} is an independent shop. It is not an Apple Store and does not present itself as an Apple Authorised Reseller. Apple, iPhone, iPad, EarPods and Lightning are trademarks of Apple Inc. Other names belong to their owners. Product pictures are our own illustrations, not maker photos.</p>
+<p class="legal">${cfg.name} is an independent shop, not an Apple Store or Apple Authorised Reseller. Trademarks belong to their owners. Pictures are our own illustrations.</p>
 </footer>
 ${cfg.whatsapp ? '' : `<dialog id="chat" aria-labelledby="chat-title"><h2 id="chat-title">Your WhatsApp message</h2><p>${cfg.phone ? 'WhatsApp is not connected yet, so nothing is sent. Copy your message, or call the shop.' : 'The shop’s WhatsApp number is not set yet, so nothing is sent.'}</p><textarea id="chat-text" rows="7" readonly aria-label="Message"></textarea><div class="actions"><button class="button" type="button" id="chat-copy">Copy message</button>${tel ? `<a class="button quiet" href="${tel}">Call ${e(cfg.phone)}</a>` : ''}<form method="dialog"><button class="text-button">Close</button></form></div></dialog>`}
 <p id="live" class="sr" role="status"></p>
@@ -114,7 +115,7 @@ const quick = [...new Set([0, .2, .5, .8, 1].map(q => up(phonePrices[Math.round(
   const tile = (id, view, cls, swId) => { const p = byId[id], v = choices(p).find(x => x.startsWith(swId + '+')), s = CE.values(p, v)[0];
     return `<article data-r="tile" class="tile ${cls}" style="--stage:${s.stage}"><div class="tile-text"><h3>${p.name}</h3><p>${condition(p, v)}, ${s.name}</p><p class="tile-price">${lowText(p, choices(p).filter(x => x.startsWith(swId + '+') && condition(p, x) === condition(p, v)))}</p><a class="button" href="product-${id}.html?v=${v}">Choose<span class="sr"> ${p.name}</span></a></div>${pic(p, view, { sw: s.id, sizes: '(max-width:900px) 100vw, 60vw' })}</article>`; };
   const feat = ['anker-r50i-nc', 'magsafe-clear-case', 'original-20w-usb-c-adapter', 'wiwu-power-bank-10000', 'soundcore-select-4-go'].map(id => byId[id]).filter(Boolean);
-  add('index.html', { name: 'home', ld: address ? { '@context': 'https://schema.org', '@type': 'MobilePhoneStore', name: cfg.name, address: { '@type': 'PostalAddress', streetAddress: cfg.address.street, addressLocality: cfg.address.city, postalCode: cfg.address.postcode, addressCountry: 'LK' }, telephone: tel?.slice(4), email: cfg.email, openingHours: cfg.hoursCode, hasMap: cfg.mapUrl, sameAs: [cfg.instagram].filter(Boolean) } : null, title: `${cfg.name} | iPhone, charging, audio and cases`, desc: 'Used and Brand New iPhones, cases, lens guards, chargers, cables, power banks and earbuds. Prices and stock are shown before you order.', body: `
+  add('index.html', { name: 'home', ld: address ? { '@context': 'https://schema.org', '@type': 'MobilePhoneStore', name: cfg.name, address: { '@type': 'PostalAddress', streetAddress: cfg.address.street, addressLocality: cfg.address.city, postalCode: cfg.address.postcode, addressCountry: 'LK' }, telephone: tel?.slice(4), email: cfg.email, openingHours: cfg.hoursCode, hasMap: cfg.mapUrl, sameAs: [cfg.instagram].filter(Boolean) } : null, title: `${cfg.name} | iPhone, cases, tempered glass and charging`, desc: 'Used and Brand New iPhones, cases, tempered glass, lens guards, chargers, cables, power banks and earbuds. Prices and stock are shown before you order.', body: `
 <section class="hero" style="--stage:${sw(h).stage}">
 <h1>Everything<br>for you.</h1>
 <div class="hero-img">${pic(h, 'hero', { id: 'hero-img', eager: true, sizes: '(max-width:900px) 100vw, 62vw' })}</div>
@@ -123,11 +124,11 @@ const quick = [...new Set([0, .2, .5, .8, 1].map(q => up(phonePrices[Math.round(
 <a class="button" id="hero-link" href="product-${h.id}.html">See this iPhone</a>
 </div></section>
 <section class="lineup" aria-labelledby="lineup-h"><div class="wrap split" data-r="rise"><h2 id="lineup-h">Newest models first.</h2><a class="more" href="shop.html?category=iphone">See all ${phones.length} models ${arrow}</a><a class="more" href="compare.html">Compare them ${arrow}</a></div>
-<ul data-r="models" class="models" aria-label="iPhone models">${lineup.map(p => `<li style="--h:${p.art.h ? (p.art.h / 16.34).toFixed(3) : 1}"><a href="product-${p.id}.html"><span class="model-img">${pic(p, 'pair', { alt: '', sizes: '240px' })}</span><strong>${p.name}</strong><span>${p.specs.Display.split(' ')[0]}</span><span>${conditions(p).join(' or ')}</span></a></li>`).join('')}</ul></section>
+<ul data-r="models" class="models" aria-label="iPhone models">${lineup.map(p => `<li style="--h:${p.art.h ? (p.art.h / 16.34).toFixed(3) : 1}"><a href="product-${p.id}.html"><span class="model-img">${pic(p, 'pair', { alt: '', sizes: '240px' })}</span><strong>${p.name}</strong><span>${conditions(p).join(' or ')}</span></a></li>`).join('')}</ul></section>
 <section class="wrap block budget-home" aria-labelledby="budget-h" data-r="rise"><div><h2 id="budget-h">What is your budget?</h2><p class="lead">See the phones at or under it, then covers and accessories for what is left.</p></div><form id="budget-home" action="budget.html" novalidate><label for="amount-home">Your budget in rupees</label><div class="amount"><span aria-hidden="true">Rs</span><input id="amount-home" inputmode="numeric" autocomplete="off" aria-describedby="home-error"><button class="button" type="submit">See devices</button></div><p id="home-error" class="error" role="alert" hidden></p></form></section>
 <section class="tiles" aria-label="iPhone">${tile('iphone-air', 'pair', 'a', 'cloud-white')}${tile('iphone-16', 'detail', 'b crop', 'pink')}${tile('iphone-13-pro', 'detail', 'c crop', 'sierra-blue')}${tile('iphone-14-pro', 'pair', 'd', 'deep-purple')}</section>
-<section class="wrap block" aria-labelledby="now-h"><div class="split" data-r="rise"><h2 id="now-h">Accessories</h2><a class="more" href="shop.html">See all products ${arrow}</a></div><div class="featured">${feat.map((p, i) => card(p, i, i === 0, 'card')).join('')}</div></section>
-<section class="wrap block" aria-labelledby="cat-h"><h2 id="cat-h" class="sr">Categories</h2><form class="device-pick" action="shop.html" data-r="rise"><input type="hidden" name="category" value="cases"><label for="device-home">Which iPhone do you have?</label><select id="device-home" name="for">${deviceOptions}</select><button class="button" type="submit">See what fits</button></form><ul class="cats">${[['cases', 'silicone-case'], ['charging', 'anker-zolo-20w-charger'], ['audio', 'original-earpods']].map(([c, id]) => { const k = categories.find(x => x.id === c); return `<li data-r="row"><a href="shop.html?category=${c}"><strong>${k.name}</strong><span>${k.blurb}</span>${pic(byId[id], 'pair', { alt: '', sizes: '180px' })}</a></li>`; }).join('')}</ul></section>
+<section class="wrap block" aria-labelledby="now-h"><div class="split" data-r="rise"><h2 id="now-h">Accessories</h2><a class="more" href="shop.html?category=accessories">See all accessories ${arrow}</a></div><div class="featured">${feat.map((p, i) => card(p, i, i === 0, 'card')).join('')}</div></section>
+<section class="wrap block" aria-labelledby="cat-h"><h2 id="cat-h" class="sr">Categories</h2><form class="device-pick" action="shop.html" data-r="rise"><input type="hidden" name="category" value="accessories"><label for="device-home">Which iPhone do you have?</label><select id="device-home" name="for">${deviceOptions}</select><button class="button" type="submit">See what fits</button></form><ul class="cats">${[['cases', 'silicone-case'], ['glass', 'duodon-3d-glass'], ['charging', 'anker-zolo-20w-charger'], ['audio', 'original-earpods']].map(([c, id]) => { const k = categories.find(x => x.id === c); return `<li data-r="row"><a href="shop.html?category=${c}"><strong>${k.name}</strong><span>${k.blurb}</span>${pic(byId[id], 'pair', { alt: '', sizes: '180px' })}</a></li>`; }).join('')}</ul></section>
 <section class="how" aria-labelledby="how-h"><div class="wrap" data-r="list"><h2 id="how-h">Know exactly what you are ordering.</h2><dl>
 <div><dt>The exact one</dt><dd>Pick the colour, storage or fit. The price and stock change with your choice.</dd></div>
 <div><dt>Stock comes first</dt><dd>Every choice shows In stock or Out of stock before you add it.</dd></div>
@@ -140,11 +141,11 @@ function contact() {
 }
 
 // Shop
-const BLURB = 'iPhones marked Used or Brand New, and accessories in stock.';
-add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhones, cases, camera protection, charging, cables, power banks, audio, storage and car chargers with prices and stock.', body: `
+const BLURB = 'iPhones marked Used or Brand New, and accessories in stock.', EXTRAS = 'Cases, tempered glass, charging, audio and more. Pick a category, or your iPhone.';
+add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhones, cases, tempered glass, camera protection, charging, cables, power banks, audio, storage and car chargers with prices and stock.', body: `
 <div class="wrap page-head"><h1>Shop</h1><p id="blurb">${BLURB}</p></div>
-<form id="filters" class="wrap filters" data-blurb="${BLURB}">
-<fieldset class="chips"><legend class="sr">Category</legend>${[{ id: 'all', name: 'All' }, ...categories].map((c, i) => `<label><input type="radio" name="category" value="${c.id}"${i ? '' : ' checked'}><span>${c.name}</span></label>`).join('')}</fieldset>
+<form id="filters" class="wrap filters" data-blurb="${BLURB}" data-accessories="${EXTRAS}">
+<fieldset class="chips"><legend class="sr">Category</legend>${[{ id: 'all', name: 'All' }, categories[0], { id: 'accessories', name: 'Accessories' }, ...categories.slice(1)].map((c, i) => `<label><input type="radio" name="category" value="${c.id}"${i ? '' : ' checked'}><span>${c.name}</span></label>`).join('')}</fieldset>
 <div class="tools"><label class="sort" id="for-box">Which iPhone do you have? <select name="for"><option value="">Any</option>${deviceOptions}</select></label>
 <label class="sort" id="condition-box" hidden>Condition <select name="condition"><option value="">Any</option><option>Brand New</option><option>Used</option></select></label>
 <label class="search"><span class="sr">Search products</span><input type="search" name="q" placeholder="Search products"></label>
@@ -156,15 +157,15 @@ add('shop.html', { name: 'shop', title: `Shop | ${cfg.name}`, desc: 'iPhones, ca
 // Shop by budget. The lists are filled in by app.js.
 {
   const part = (id, h) => `<section id="${id}" class="set-part" aria-labelledby="${id}-h" hidden><h2 id="${id}-h">${h}</h2><p class="hint"></p><p class="note"></p><ul class="items"></ul><div class="actions"><button type="button" class="button quiet show-all" hidden>Show more</button><button type="button" class="text-button show-over" hidden>Show what goes over my budget</button></div></section>`;
-  add('budget.html', { name: 'budget', title: `Shop by budget | ${cfg.name}`, desc: 'Enter your budget in rupees. See Used and Brand New iPhones at or under it, back covers that fit, and accessories.', body: `
-<div class="wrap page-head"><h1>Shop by budget</h1><p>One amount for the phone, the cover and the accessories.</p></div>
+  add('budget.html', { name: 'budget', title: `Shop by budget | ${cfg.name}`, desc: 'Enter your budget in rupees. See Used and Brand New iPhones at or under it, back covers and tempered glass that fit, and accessories.', body: `
+<div class="wrap page-head"><h1>Shop by budget</h1><p>One amount for the phone, the cover, the glass and the accessories.</p></div>
 <form id="budget" class="wrap budget" novalidate><div><label for="amount">Your budget in rupees</label><div class="amount"><span aria-hidden="true">Rs</span><input id="amount" inputmode="numeric" autocomplete="off" aria-describedby="amount-error"><button class="button" type="submit">Show devices</button></div><p id="amount-error" class="error" role="alert" hidden></p></div>
 <div><input type="range" id="slide" min="${Math.floor(phonePrices[0] / 5000) * 5000}" max="${up(phonePrices.at(-1) + 25000)}" step="5000" value="${quick[2]}" aria-label="Budget slider"><div class="quick" role="group" aria-label="Quick amounts">${quick.map(n => `<button type="button" data-amount="${n}">${CE.money(n)}</button>`).join('')}</div></div></form>
 <noscript><p class="wrap">This page needs JavaScript. You can see every phone and price in the <a href="shop.html">shop</a>.</p></noscript>
 <div id="result" class="wrap two set-page" hidden><div>
 <section aria-labelledby="phones-h"><h2 id="phones-h">Choose a phone</h2><fieldset id="conditions" class="chips"><legend class="sr">Condition</legend>${[['', 'All'], ['Used', 'Used'], ['Brand New', 'Brand New']].map(([v, t], i) => `<label><input type="radio" name="condition" value="${v}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}</fieldset><p id="phone-count" class="count"></p>
 <div id="phones" class="phones" role="radiogroup" aria-labelledby="phones-h"></div><div class="actions"><button type="button" class="button quiet" id="phones-more" hidden>Show more devices</button><button type="button" class="button" id="use-low" hidden>Use the lowest price</button><button type="button" class="button quiet" id="any" hidden>Show Used and Brand New</button></div>${boxPick('set-box', 'set-box', 'Box for <bdi class="set-box-phone"></bdi>: <span id="set-box-name">Device only</span>', ' hidden')}<p id="set-box-fixed" class="fixed" hidden><span>Box for <bdi class="set-box-phone"></bdi>:</span> <bdi id="set-box-text"></bdi></p></section>
-${part('covers', 'Back covers')}${part('suits', 'Accessories')}${part('general', 'General accessories')}</div>
+${part('covers', 'Back covers')}${part('glass', 'Tempered glass')}${part('suits', 'Accessories')}${part('general', 'General accessories')}</div>
 <aside class="summary" id="set" aria-labelledby="set-h" tabindex="-1"><h2 id="set-h">Your set</h2><p id="set-empty">Nothing chosen yet.</p><ul id="set-list"></ul><dl><div><dt>Your budget</dt><dd id="set-budget"></dd></div><div><dt>Total</dt><dd id="set-total"></dd></div><div class="set-left"><dt id="left-label"></dt><dd id="set-left"></dd></div></dl><p id="set-from" class="hint" hidden>From is the lowest price. The shop confirms the exact item and price on WhatsApp.</p><button type="button" class="button" id="set-add">Add all to bag</button><div id="set-done" hidden><p></p><div class="actions"><a class="button" href="checkout.html">Go to checkout</a><a class="button quiet" href="cart.html">View bag</a></div></div><p class="hint">Cash prices. Delivery is not included, and the shop confirms the fee.</p></aside></div>
 <p id="bar" class="bar" hidden><span><strong id="bar-total"></strong> <span id="bar-left"></span></span><a class="button" href="#set">Your set</a></p>` });
 }
@@ -173,7 +174,7 @@ ${part('covers', 'Back covers')}${part('suits', 'Accessories')}${part('general',
 for (const p of products) {
   const v = first(p), vals = v.split('+'), swId = CE.picture(p, v), cat = categories.find(c => c.id === p.category);
   const phone = p.category === 'iphone', q = `?for=${p.id}`;
-  const goes = phone && [extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id) && x.options.some(o => o.type)) || extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'camera' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'cables' && x.conn === p.conn), byId['anker-zolo-20w-charger'], byId['wiwu-power-bank-10000'], byId['anker-r50i-nc']].filter(Boolean);
+  const goes = phone && [extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id) && x.options.some(o => o.type)) || extras.find(x => x.category === 'cases' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'glass' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'camera' && fitsOf(x).includes(p.id)), extras.find(x => x.category === 'cables' && x.conn === p.conn), byId['anker-zolo-20w-charger'], byId['wiwu-power-bank-10000'], byId['anker-r50i-nc']].filter(Boolean);
   const same = products.filter(x => x.category === p.category), at = same.indexOf(p), more = (phone ? goes : [...same.slice(at + 1), ...same.slice(0, at)]).slice(0, 4);
   const opts = p.options.map((o, i) => { const now = o.values.find(x => x.id === vals[i]);
     // A used phone shows its box below. The list's own Box row stays only for a Brand New one.
