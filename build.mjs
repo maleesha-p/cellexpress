@@ -4,7 +4,7 @@ const HERE = import.meta.dirname, SRC = path.join(HERE, 'src'), OUT = path.join(
 const json = f => JSON.parse(fs.readFileSync(path.join(SRC, 'data', f), 'utf8'));
 const cfg = json('config.json'), { categories, devices, products } = catalog(path.join(SRC, 'data')); // stock from products.json, requests from request.json
 globalThis.CE_DATA = { config: cfg, categories, products }; await import(pathToFileURL(path.join(SRC, 'js/store.js')).href);
-const { byId, money, choices, isOut, first, price, priceText, lowest, lowText, condition, requests, isRequest } = globalThis.CE;
+const { byId, money, choices, isOut, first, price, priceText, lowest, lowText, condition, requests, isRequest, conditions, toOrder: newToOrder, kind } = globalThis.CE;
 const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 const views = p => p.category === 'iphone' ? ['pair', 'detail'] : ['pair'];
@@ -37,10 +37,8 @@ const sw = p => p.options.find(o => o.type === 'swatch')?.values[0];
 const pic = (p, view = 'pair', o = {}) => { const s = o.sw || CE.picture(p, first(p)), b = `assets/img/${p.id}_${s}_${view}`, [a, z] = view === 'hero' ? [900, 1800] : [600, 1200], c = p.options.find(x => x.type === 'swatch')?.values.find(x => x.id === s);
   return `<img ${o.id ? `id="${o.id}" ` : ''}src="${b}-s.webp" srcset="${b}-s.webp ${a}w, ${b}.webp ${z}w" sizes="${o.sizes || '(max-width:700px) 50vw, 25vw'}" width="${z}" height="${z}" alt="${o.alt === '' ? '' : e(`Illustration of ${p.name}${c ? ' in ' + c.name : ''}`)}" data-sw="${s}" ${o.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
 const stageOf = p => CE.stage(p, first(p));
-// The conditions in the shop's list. A request is not one of them: newToOrder is its label, "More" when some Brand New are in stock.
-const conditions = p => p.options.find(o => o.name === 'Condition')?.values.map(v => v.name).filter(n => choices(p).some(v => condition(p, v) === n)) || [];
 const newest = json('phones.json').models.map(m => m.id); // newest first, the order of the group that can be requested
-const newToOrder = p => !requests(p).length ? '' : conditions(p).includes('Brand New') ? 'More Brand New to order' : 'Brand New to order', ORDER = 'shop.html?category=iphone&amp;condition=to-order';
+const ORDER = 'shop.html?category=iphone&amp;condition=to-order';
 const fitsOf = p => [...new Set([...devices.map(d => d.id).filter(d => CE.fits(p, d).length), ...(['cases', 'camera', 'glass'].includes(p.category) && /Galaxy|Pixel/.test(p.name + p.options.map(o => o.values.map(v => v.name)).join()) ? ['other'] : [])])];
 const deviceOptions = devices.map(d => `<option value="${d.id}">${d.name}</option>`).join('') + '<option value="other">Samsung or Pixel</option>';
 const anyStock = p => choices(p).some(v => !isOut(p, v));
@@ -82,7 +80,7 @@ ${cfg.preview ? `<p class="notice">Preview. The shop has not approved this websi
 <nav id="nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${h === 'budget.html' ? ' class="nav-budget"' : ''}${h === file ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 <div class="head-icons"><a class="find" id="search-link" href="shop.html" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.75" cy="10.75" r="6.5"/><path d="m15.6 15.6 4.65 4.65"/></svg></a>
 <a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a></div>
-${name === 'shop' ? '' : `<form id="search" class="head-search" action="shop.html" role="search" hidden><input type="search" name="q" placeholder="Search products" aria-label="Search products" autocomplete="off" enterkeyhint="search"><button type="button" id="search-close" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>`}
+${name === 'shop' ? '' : `<form id="search" class="head-search" action="shop.html" role="search" hidden><input type="text" name="q" placeholder="Search products" aria-label="Search products" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="search" enterkeyhint="search"><button type="button" id="search-close" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="found" class="found" hidden><div id="found-list" role="listbox" aria-label="Search results"></div><p id="found-none" hidden>No product matches. Try another word.</p></div></form>`}
 </header>
 <main id="main" tabindex="-1">
 ${body}
@@ -104,9 +102,9 @@ ${cfg.whatsapp ? '' : `<dialog id="chat" aria-labelledby="chat-title"><h2 id="ch
 `.replace(/^\s*\n/gm, '');
 }
 
-const card = (p, i = 0, big = false, r = 'pic', q = '') => `<a data-r="${r}" class="card${big ? ' big' : ''}" href="product-${p.id}.html${q}" data-id="${p.id}" data-i="${i}" data-category="${p.category}" data-price="${choices(p).length ? lowest(p).price : ''}" data-fits="${fitsOf(p).join(' ')}" data-condition="${conditions(p).join(',')}" data-name="${e(p.name)}"${requests(p).length ? ` data-newest="${newest.indexOf(p.id)}"` : ''} data-stock="${anyStock(p) ? 'yes' : 'no'}" data-search="${e([p.name, p.brand, p.line, categories.find(c => c.id === p.category).name, ...p.options.flatMap(o => o.values.map(v => v.name)), ...[newToOrder(p)].filter(Boolean)].join(' ').toLowerCase())}">
+const card = (p, i = 0, big = false, r = 'pic', q = '') => `<a data-r="${r}" class="card${big ? ' big' : ''}" href="product-${p.id}.html${q}" data-id="${p.id}" data-i="${i}" data-category="${p.category}" data-price="${choices(p).length ? lowest(p).price : ''}" data-fits="${fitsOf(p).join(' ')}" data-condition="${conditions(p).join(',')}" data-name="${e(p.name)}"${requests(p).length ? ` data-newest="${newest.indexOf(p.id)}"` : ''} data-stock="${anyStock(p) ? 'yes' : 'no'}">
 <span class="card-stage" style="--stage:${stageOf(p)}">${pic(p, 'pair', { alt: '', sizes: big ? '(max-width:700px) 100vw, 50vw' : undefined })}</span>
-<span class="card-name">${e(p.name)}</span><span class="card-price">${q ? lowText(p, CE.fits(p, q.slice(5))) : lowText(p)}</span>${conditions(p).length || newToOrder(p) ? `<span class="card-cond">${conditions(p).join(' or ') || newToOrder(p)}</span>` : ''}${conditions(p).length && newToOrder(p) ? `<span class="card-order">${newToOrder(p)}</span>` : ''}${anyStock(p) || !choices(p).length ? '' : '<span class="card-out">Out of stock</span>'}</a>`;
+<span class="card-name">${e(p.name)}</span><span class="card-price">${q ? lowText(p, CE.fits(p, q.slice(5))) : lowText(p)}</span>${conditions(p).length || newToOrder(p) ? `<span class="card-cond">${kind(p)}</span>` : ''}${conditions(p).length && newToOrder(p) ? `<span class="card-order">${newToOrder(p)}</span>` : ''}${anyStock(p) || !choices(p).length ? '' : '<span class="card-out">Out of stock</span>'}</a>`;
 
 const pages = {};
 const add = (file, o) => { pages[file] = layout({ file, name: o.name || file.replace('.html', ''), ...o }); };
@@ -262,7 +260,7 @@ policy('privacy', 'Privacy', 'What happens to the details you give us.', [['What
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith('.html') && !pages[f]) fs.unlinkSync(path.join(OUT, f)); // pages of removed products
 for (const [f, h] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, f), h);
-const slim = products.map(({ id, name, brand, category, options, variants, requests, art, ask, conn, cover }) => ({ id, name, brand, category, options: options.map(o => ({ ...o, values: o.values.map(({ art, ...v }) => v) })), variants, requests, art: { stage: art.stage }, ask, conn, cover }));
+const slim = products.map(({ id, name, brand, line, category, options, variants, requests, art, ask, conn, cover }) => ({ id, name, brand, line, category, options: options.map(o => ({ ...o, values: o.values.map(({ art, ...v }) => v) })), variants, requests, art: { stage: art.stage }, ask, conn, cover }));
 const { note, ...pub } = cfg; if (cfg.whatsapp) pub.whatsapp = intl(cfg.whatsapp);
 fs.writeFileSync(path.join(OUT, 'data.js'), '// Made by build.mjs. Edit src/data instead.\nglobalThis.CE_DATA=' + JSON.stringify({ config: pub, categories, devices, products: slim }) + ';\n');
 for (const f of ['motion.js', 'store.js', 'app.js']) fs.copyFileSync(path.join(SRC, 'js', f), path.join(OUT, f));

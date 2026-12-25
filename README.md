@@ -29,7 +29,7 @@ Run `npm install` in `tools` first. Chrome must be installed.
 - `node tools/test-motion.mjs` checks the scroll motion, print, and the page without scripts
 - `node tools/test-shop.mjs browse` (also `glass`, `cart`, `checkout`) clicks through the shop. `glass` checks every tempered glass price against the shop's list and needs the private lists
 - `node tools/test-menu.mjs 1280 720` (any width and height) checks the menu, the accessories view, the phone row and the footer
-- `node tools/test-search.mjs 390` (any width) checks the search icon in the header, and Remove and Undo in the bag
+- `node tools/test-search.mjs 390` (any width) checks the search in the header, the results while typing, and Remove and Undo in the bag
 - `node tools/test-box.mjs 390` (any width) checks the box choice of used phones, from the product page to the order
 - `node tools/test-budget.mjs amounts` (also `typing`, `fit`, `order`) checks the budget page. `fit` compares the covers and tempered glass for every phone with the shop's list and needs the private lists
 

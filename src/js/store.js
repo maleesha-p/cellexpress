@@ -77,6 +77,18 @@
   const twoSizes = (p, x) => p.cover && x.name.includes(' / ') && x.name.includes('Pro Max');
   const fits = (p, phone) => choices(p).filter(v => values(p, v).some(x => x.fits?.includes(phone) && !twoSizes(p, x)));
 
+  // The conditions in the shop's list. A request is not one of them: toOrder is its label, "More" when some Brand New are in stock.
+  const conditions = p => p.options.find(o => o.name === 'Condition')?.values.map(x => x.name).filter(n => choices(p).some(v => condition(p, v) === n)) || [];
+  const toOrder = p => !requests(p).length ? '' : conditions(p).includes('Brand New') ? 'More Brand New to order' : 'Brand New to order';
+  const kind = p => conditions(p).join(' or ') || toOrder(p); // the line under the price on a card
+
+  // Search, one rule for the shop page and the header: every word typed must be somewhere in what the product says.
+  // Products with all the words in their name come first, the rest keep the shop's order.
+  const words = text => text.trim().toLowerCase().split(/\s+/).filter(Boolean), says = {};
+  const about = p => says[p.id] ??= [p.name, p.brand, p.line, D.categories.find(c => c.id === p.category).name, ...p.options.flatMap(o => o.values.map(x => x.name)), toOrder(p)].filter(Boolean).join(' ').toLowerCase();
+  const matches = (p, w) => w.every(x => about(p).includes(x)), named = (p, w) => w.every(x => p.name.toLowerCase().includes(x));
+  const search = text => { const w = words(text); return w.length ? D.products.filter(p => matches(p, w)).sort((a, b) => named(b, w) - named(a, w)) : []; };
+
   // KOKO: cash price plus the surcharge, in equal instalments. Both settings are in config.json. For information only.
   const koko = n => { const { instalments: k, surchargePercent: s } = D.config.koko, cents = Math.round(n * (100 + s) / k); return `${money(cents % 100 ? cents / 100 : Math.round(cents / 100))} x ${k}`; };
 
@@ -103,7 +115,7 @@
   const total = (l = lines()) => l.reduce((n, x) => n + (x.ok ? x.unit * x.qty : 0), 0);
 
   globalThis.CE = {
-    D, byId, money, ASK, has, sold, requests, isRequest, resolve, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, offered, changes, colours, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, koko, MAX,
+    D, byId, money, ASK, has, sold, requests, isRequest, resolve, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, offered, changes, colours, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, conditions, toOrder, kind, words, matches, named, search, koko, MAX,
     bag: {
       lines, total,
       count: () => lines().reduce((n, l) => n + l.qty, 0),

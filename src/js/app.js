@@ -15,7 +15,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { toggle(false); menu.focus(); } });
   // Search. The icon opens a field under the header; the shop page already has one, so there it goes to that field.
   const icon = $('#search-link'), search = $('#search');
-  const find = open => { if (!search || open !== search.hidden) return; search.hidden = !open; icon.setAttribute('aria-expanded', open); if (open) { toggle(false); search.q.focus(); search.q.select(); } };
+  const find = open => { if (!search || open !== search.hidden) return; search.hidden = !open; icon.setAttribute('aria-expanded', open); if (open) { toggle(false); search.q.focus(); search.q.select(); } live(); };
   icon.setAttribute('role', 'button'); if (search) { icon.setAttribute('aria-controls', 'search'); icon.setAttribute('aria-expanded', 'false'); }
   icon.addEventListener('click', e => {
     e.preventDefault(); if (search) return find(search.hidden);
@@ -29,6 +29,35 @@
     search.addEventListener('submit', e => { search.q.value = search.q.value.trim(); if (!search.q.value) { e.preventDefault(); search.q.focus(); } });
     $('.head').addEventListener('focusout', e => { if (e.relatedTarget && !$('.head').contains(e.relatedTarget)) find(false); });
     addEventListener('pageshow', e => { if (e.persisted) find(false); });
+  }
+  // Results while typing, under the field. The products are already on every page, so nothing is fetched but the small pictures.
+  // Each result is made once and used again, so a picture does not load twice.
+  const FIRST = 6, found = $('#found'), list = $('#found-list'), made = {}; let at = -1, tell;
+  const row = p => made[p.id] ??= el('a', { id: 'found-' + p.id, href: `product-${p.id}.html`, className: 'found-row', role: 'option', tabIndex: -1 },
+    (() => { const s = el('span', { className: 'found-pic' }, el('img', { src: CE.image(p, CE.first(p)), alt: '', width: 600, height: 600, decoding: 'async' })); s.style.setProperty('--stage', CE.stage(p, CE.first(p))); return s; })(),
+    el('span', { className: 'found-text' }, el('strong', { textContent: p.name }), el('span', { className: 'found-price', textContent: CE.lowText(p) }), CE.kind(p) && el('small', { textContent: CE.kind(p) }), CE.choices(p).length && CE.choices(p).every(v => CE.isOut(p, v)) ? el('small', { textContent: 'Out of stock' }) : null));
+  const mark = i => { // the highlighted result; -1 is none, so Enter searches the shop
+    const a = [...list.children]; at = i; a.forEach((x, k) => x.setAttribute('aria-selected', k === i));
+    if (a[i]) { search.q.setAttribute('aria-activedescendant', a[i].id); a[i].scrollIntoView({ block: 'nearest', behavior: 'instant' }); } else search.q.removeAttribute('aria-activedescendant');
+  };
+  // The panel ends above the on-screen keyboard and scrolls inside itself
+  const fit = () => { if (!found || found.hidden) return; const v = visualViewport, end = v ? v.offsetTop + v.height : innerHeight; found.style.maxHeight = `${Math.max(120, end - found.getBoundingClientRect().top - 8)}px`; };
+  function live() {
+    if (!search) return;
+    clearTimeout(tell); const text = search.hidden ? '' : search.q.value.trim(), all = CE.search(text), n = all.length, sum = `${n} ${n === 1 ? 'result' : 'results'}`;
+    list.replaceChildren(...all.slice(0, FIRST).map(row), ...(n ? [el('a', { id: 'found-all', href: 'shop.html?q=' + encodeURIComponent(text.toWellFormed?.() ?? text), className: 'found-all', role: 'option', tabIndex: -1, textContent: n === 1 ? 'See it in the shop' : `See all ${sum}` })] : []));
+    found.hidden = !text; list.hidden = !n; $('#found-none').hidden = n > 0; search.q.setAttribute('aria-expanded', n > 0); mark(-1); found.scrollTop = 0; fit();
+    if (text) tell = setTimeout(() => say(n ? sum : $('#found-none').textContent), 500); // after a pause, not at every letter
+  }
+  if (search) {
+    for (const [k, v] of [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-controls', 'found-list'], ['aria-expanded', 'false']]) search.q.setAttribute(k, v);
+    search.q.addEventListener('input', live);
+    search.q.addEventListener('keydown', e => {
+      if (e.isComposing || found.hidden || !list.children.length) return; const n = list.children.length, step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) { e.preventDefault(); mark((at + 1 + step + n + 1) % (n + 1) - 1); } else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); list.children[at].click(); }
+    });
+    found.addEventListener('mousedown', e => { if (e.target !== found) e.preventDefault(); }); // the cursor stays in the field
+    for (const t of [window, visualViewport].filter(Boolean)) { t.addEventListener('resize', fit); t.addEventListener('scroll', fit, { passive: true }); }
   }
   const count = () => { const n = bag.count(); $('#bag-count').textContent = n || ''; $('#bag-link').setAttribute('aria-label', `Bag, ${n} ${n === 1 ? 'item' : 'items'}`); };
   count(); addEventListener('bag', () => { count(); const n = $('#bag-count'); if (!matchMedia('(prefers-reduced-motion:reduce)').matches && n.textContent && n.animate) n.animate({ transform: ['scale(1)', 'scale(1.3)', 'scale(1)'] }, { duration: 380, easing: 'ease' }); }); addEventListener('storage', () => { count(); if (page === 'cart') drawCart(); }); addEventListener('pageshow', count);
@@ -107,8 +136,8 @@
     const base = new Map(cards.map(x => [x, { price: x.dataset.price, stock: x.dataset.stock, href: x.getAttribute('href'), text: $('.card-price', x).textContent, cond: $('.card-cond', x)?.textContent }]));
     const ORDER = 'to-order', orderHead = $('#order-head'), orderText = 'Brand New to order'; // iPhones that are not in stock but can be requested
     const run = () => {
-      const c = f.category.value, dev = FOR.includes(c) ? f.for.value : '', con = c === 'iphone' ? f.condition.value : '', q = f.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), s = f.sort.value; let n = 0;
-      const named = x => q.every(w => x.dataset.name.toLowerCase().includes(w)); // a search shows the products with the words in their name first
+      const c = f.category.value, dev = FOR.includes(c) ? f.for.value : '', con = c === 'iphone' ? f.condition.value : '', q = CE.words(f.q.value), s = f.sort.value; let n = 0;
+      const named = x => CE.named(CE.byId[x.dataset.id], q); // a search shows the products with the words in their name first
       // No price sorts last both ways
       const by = { featured: (a, b) => named(b) - named(a) || (con === ORDER ? (a.dataset.newest ?? 99) - (b.dataset.newest ?? 99) : 0) || a.dataset.i - b.dataset.i, low: (a, b) => (a.dataset.price || Infinity) - (b.dataset.price || Infinity) || a.dataset.i - b.dataset.i, high: (a, b) => b.dataset.price - a.dataset.price || a.dataset.i - b.dataset.i, name: (a, b) => a.dataset.name.localeCompare(b.dataset.name) };
       $('#for-box').hidden = !FOR.includes(c); $('#condition-box').hidden = c !== 'iphone';
@@ -122,7 +151,7 @@
         $('.card-price', x).textContent = !on ? b.text : order ? CE.ASK : b.stock === 'yes' ? CE.lowText(p, list) : b.text; if (b.cond) $('.card-cond', x).textContent = order ? orderText : con || b.cond;
         const also = $('.card-order', x); if (also) also.hidden = !!con;
       }
-      cards.sort(by[s]).forEach(x => { x.hidden = !(x.dataset.fit === 'yes' && inside(c, x.dataset.category) && (!f.stock.checked || x.dataset.stock === 'yes') && q.every(w => x.dataset.search.includes(w))); if (!x.hidden) n++; });
+      cards.sort(by[s]).forEach(x => { x.hidden = !(x.dataset.fit === 'yes' && inside(c, x.dataset.category) && (!f.stock.checked || x.dataset.stock === 'yes') && CE.matches(CE.byId[x.dataset.id], q)); if (!x.hidden) n++; });
       const focus = document.activeElement; grid.append(...cards);
       // The phones that can only be requested come after the ones in stock, under their own heading
       const from = c === 'iphone' && !con && !q.length && s !== 'name' && cards.find(x => !x.hidden && !x.dataset.price); orderHead.hidden = !from; if (from) from.before(orderHead);
