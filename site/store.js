@@ -117,7 +117,9 @@
         write(a); return true;
       },
       set(i, n) { const a = read(); if (a[i]) { a[i].qty = qty(n); write(a); } },
-      remove(i) { const a = read(); a.splice(i, 1); write(a); },
+      remove(i) { const a = read(), [x] = a.splice(i, 1); write(a); return x; },
+      // Puts a removed item back in its place, or joins it to the same item if that was added again meanwhile
+      restore(i, x) { const a = read(), hit = a.find(y => same(y, x)); if (hit) hit.qty = qty(qty(hit.qty) + qty(x.qty)); else a.splice(i, 0, x); write(a); return a.indexOf(hit || x); },
       clear: () => write([]),
     },
   };

@@ -21,7 +21,9 @@
 <a class="mark" href="index.html" aria-label="CellExpress, home"><img src="assets/brand/mark-black.png" width="160" height="106" alt=""></a>
 <button id="menu-button" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Main"><a href="shop.html?category=iphone">iPhone</a><a href="shop.html?category=accessories">Accessories</a><a href="budget.html" class="nav-budget">Budget</a><a href="compare.html">Compare</a><a href="store.html">Store</a></nav>
-<a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a>
+<div class="head-icons"><a class="find" id="search-link" href="shop.html" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.75" cy="10.75" r="6.5"/><path d="m15.6 15.6 4.65 4.65"/></svg></a>
+<a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a></div>
+<form id="search" class="head-search" action="shop.html" role="search" hidden><input type="search" name="q" placeholder="Search products" aria-label="Search products" autocomplete="off" enterkeyhint="search"><button type="button" id="search-close" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
 </header>
 <main id="main" tabindex="-1">
 <div class="product"><div class="stage" style="--stage:#eee4e9"><nav class="crumb" aria-label="Breadcrumb"><a href="shop.html">Shop</a> / <a href="shop.html?category=iphone">iPhone</a></nav>

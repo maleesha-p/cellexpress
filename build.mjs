@@ -80,7 +80,9 @@ ${cfg.preview ? `<p class="notice">Preview. The shop has not approved this websi
 <a class="mark" href="index.html" aria-label="${cfg.name}, home"><img src="assets/brand/mark-black.png" width="160" height="106" alt=""></a>
 <button id="menu-button" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${h === 'budget.html' ? ' class="nav-budget"' : ''}${h === file ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-<a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a>
+<div class="head-icons"><a class="find" id="search-link" href="shop.html" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.75" cy="10.75" r="6.5"/><path d="m15.6 15.6 4.65 4.65"/></svg></a>
+<a class="bag" id="bag-link" href="cart.html" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 8h14.5l.95 12.25H3.8L4.75 8Z"/><path d="M8.5 10.75V7a3.5 3.5 0 0 1 7 0v3.75"/></svg><span id="bag-count"></span></a></div>
+${name === 'shop' ? '' : `<form id="search" class="head-search" action="shop.html" role="search" hidden><input type="search" name="q" placeholder="Search products" aria-label="Search products" autocomplete="off" enterkeyhint="search"><button type="button" id="search-close" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>`}
 </header>
 <main id="main" tabindex="-1">
 ${body}
@@ -233,6 +235,7 @@ ${p.specs ? `<section class="wrap block specs" aria-labelledby="spec-h" data-r="
 // Bag and checkout. The checkout turns the bag into a WhatsApp message.
 add('cart.html', { name: 'cart', title: `Your bag | ${cfg.name}`, desc: 'Review your bag.', body: `
 <div class="wrap cart"><h1 tabindex="-1">Your bag</h1>
+<p id="undo" class="undo" hidden>Removed. <button type="button" class="text-button">Undo</button></p>
 <div id="empty" hidden><p class="lead">Your bag is empty.</p><a class="button" href="shop.html">Go to the shop</a></div>
 <div id="full" class="two" hidden><ul id="lines" class="lines"></ul><aside class="summary" aria-labelledby="sum-h"><h2 id="sum-h">Summary</h2><dl><div><dt>Subtotal</dt><dd id="subtotal"></dd></div><div><dt>Delivery</dt><dd>To be confirmed</dd></div><div class="total"><dt>Total</dt><dd id="total"></dd></div></dl><p class="hint">The delivery fee is not included.</p><p class="hint" id="has-from" hidden>From means the shop has that choice at more than one price. The shop confirms the exact item and price on WhatsApp.</p><a class="button" id="to-checkout" role="link" href="checkout.html">Checkout</a><a class="more" href="shop.html">Keep shopping</a></aside></div></div>` });
 const field = (n, l, type, ac, x = '') => `<div class="field"><label for="${n}">${l}</label><input id="${n}" name="${n}" type="${type}" autocomplete="${ac}" aria-describedby="${n}-error" required ${x}><p id="${n}-error" class="error"></p></div>`;

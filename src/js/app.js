@@ -10,9 +10,26 @@
 
   // Header
   const menu = $('#menu-button'), nav = $('#nav');
-  const toggle = open => { menu.setAttribute('aria-expanded', open); nav.classList.toggle('open', open); };
+  const toggle = open => { if (open) find(false); menu.setAttribute('aria-expanded', open); nav.classList.toggle('open', open); };
   menu.addEventListener('click', () => toggle(menu.getAttribute('aria-expanded') !== 'true'));
   addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { toggle(false); menu.focus(); } });
+  // Search. The icon opens a field under the header; the shop page already has one, so there it goes to that field.
+  const icon = $('#search-link'), search = $('#search');
+  const find = open => { if (!search || open !== search.hidden) return; search.hidden = !open; icon.setAttribute('aria-expanded', open); if (open) { toggle(false); search.q.focus(); search.q.select(); } };
+  icon.setAttribute('role', 'button'); if (search) { icon.setAttribute('aria-controls', 'search'); icon.setAttribute('aria-expanded', 'false'); }
+  icon.addEventListener('click', e => {
+    e.preventDefault(); if (search) return find(search.hidden);
+    toggle(false); const q = $('#filters').q; q.focus({ preventScroll: true }); q.select(); q.scrollIntoView({ block: 'center' });
+  });
+  icon.addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); icon.click(); } });
+  if (search) {
+    const close = () => { find(false); icon.focus(); };
+    $('#search-close').addEventListener('click', close);
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !search.hidden) close(); });
+    search.addEventListener('submit', e => { search.q.value = search.q.value.trim(); if (!search.q.value) { e.preventDefault(); search.q.focus(); } });
+    $('.head').addEventListener('focusout', e => { if (e.relatedTarget && !$('.head').contains(e.relatedTarget)) find(false); });
+    addEventListener('pageshow', e => { if (e.persisted) find(false); });
+  }
   const count = () => { const n = bag.count(); $('#bag-count').textContent = n || ''; $('#bag-link').setAttribute('aria-label', `Bag, ${n} ${n === 1 ? 'item' : 'items'}`); };
   count(); addEventListener('bag', () => { count(); const n = $('#bag-count'); if (!matchMedia('(prefers-reduced-motion:reduce)').matches && n.textContent && n.animate) n.animate({ transform: ['scale(1)', 'scale(1.3)', 'scale(1)'] }, { duration: 380, easing: 'ease' }); }); addEventListener('storage', () => { count(); if (page === 'cart') drawCart(); }); addEventListener('pageshow', count);
 
@@ -227,11 +244,16 @@
         el('div', { className: 'line-text' }, el('h2', {}, title), el('p', { textContent: [x.label, x.note && `For ${x.note}`].filter(Boolean).join('. ') }), tag(x), x.problem ? el('p', { className: 'error', textContent: `${x.problem}. Remove it to continue.` }) : null),
         el('div', { className: 'qty', role: 'group', ariaLabel: `Quantity of ${x.name}` }, minus, el('output', { textContent: x.qty }), plus),
         el('p', { className: 'line-price', textContent: x.ok ? sum(x) : '' }),
-        el('button', { type: 'button', className: 'text-button', textContent: 'Remove', ariaLabel: `Remove ${x.name}`, onclick() { bag.remove(i); drawCart(); say(`${x.name} removed`); const t = $('.cart h1'); t.focus(); } }));
+        el('button', { type: 'button', className: 'text-button remove', textContent: 'Remove', ariaLabel: `Remove ${x.name}`, onclick() { offerUndo(i, bag.remove(i), x.name); drawCart(); say(`${x.name} removed`); const t = $('.cart h1'); t.focus(); } }));
     }));
     $('#subtotal').textContent = $('#total').textContent = bag.totalText();
     const go = $('#to-checkout'); if (bag.ready()) { go.href = 'checkout.html'; go.removeAttribute('aria-disabled'); } else { go.removeAttribute('href'); go.setAttribute('aria-disabled', 'true'); }
     $('#has-from').hidden = !bag.from();
+  }
+  // One step back after Remove: the same item, choice and quantity, in the same place
+  function offerUndo(i, item, name) {
+    const box = $('#undo'), b = $('button', box); box.hidden = false; b.setAttribute('aria-label', `Undo, put ${name} back`);
+    b.onclick = () => { const at = bag.restore(i, item); box.hidden = true; drawCart(); say(`${name} is back in your bag`); $('.remove', $$('.line')[at])?.focus(); };
   }
   if (page === 'cart') drawCart();
 
