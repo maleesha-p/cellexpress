@@ -12,8 +12,8 @@ const go=u=>p.goto(base+u),t=s=>p.$eval(s,e=>e.textContent.trim()),shown=s=>p.$e
 const pick=(name,v)=>p.evaluate((a,b)=>document.querySelector(`input[name="${a}"][value="${b}"]`).closest('label').click(),name,v);
 const wa=async()=>{sent=[];const w=p.waitForNavigation();await p.click('#wa');await w;return [sent.length,sent[0]?.split('?')[0],decodeURIComponent(sent[0]?.split('?text=')[1]||'')]};
 const cards=()=>p.$$eval('#grid .card',c=>c.filter(x=>x.getClientRects().length).map(x=>x.querySelector('.card-name').textContent.trim()));
-// What the customer sees of the buying part. In ask: everything a request must look like
-const state=async()=>({price:await t('#price'),label:await t('#price-label'),koko:await shown('#koko-box'),stock:await shown('#stock'),add:await shown('#add'),off:await p.$eval('#add',e=>e.disabled),note:await shown('#request-note'),wa:await t('#wa'),box:await p.$$eval('#box-pick,#box-fixed,#box-own',a=>a.some(e=>e.getClientRects().length>0)),money:/Rs|KOKO|instalment|in stock/i.test(await p.$eval('#options',e=>e.innerText))});
+// What the customer sees of the buying part, without the other colours: one in stock shows its own price there. In ask: everything a request must look like
+const state=async()=>({price:await t('#price'),label:await t('#price-label'),koko:await shown('#koko-box'),stock:await shown('#stock'),add:await shown('#add'),off:await p.$eval('#add',e=>e.disabled),note:await shown('#request-note'),wa:await t('#wa'),box:await p.$$eval('#box-pick,#box-fixed,#box-own',a=>a.some(e=>e.getClientRects().length>0)),money:/Rs|KOKO|instalment|in stock/i.test(await p.$eval('#options',e=>{const o=[...e.querySelectorAll('.dot:not(:has(:checked))')].filter(x=>!x.hidden);o.forEach(x=>{x.hidden=true});const t=e.innerText;o.forEach(x=>{x.hidden=false});return t}))});
 const ask={price:'Price on request',label:'Brand New, brought to order',koko:false,stock:false,add:false,off:true,note:true,wa:'Request this iPhone',box:false,money:false};
 let TEXT='';const words=/pre-?order|official|authori[sz]ed|warranty included|advance|deposit|\b\d+ (days?|weeks?)\b/i;
 

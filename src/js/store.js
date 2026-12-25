@@ -42,6 +42,27 @@
     look(choices(p)); if (!best) look(requests(p));
     return best ?? first(p);
   };
+  // Phones show every value of an option. Accessories show only what is sold for the options above it.
+  const offered = (p, ids, k, id) => p.category === 'iphone' || choices(p).some(w => { const y = w.split('+'); return y[k] === id && y.slice(0, k).every((z, j) => z === ids[j]); });
+  // The other choices that change with a tap: ids is what was asked for, got is what closest() gave.
+  // The box is not named when it was not on show before.
+  const changes = (p, ids, got, wasRequest) => values(p, got).map((x, i) => ({ option: p.options[i].name, name: x.name, same: x.id === ids[i] || (wasRequest || boxMode(p, got)) && p.options[i].name === 'Box' })).filter(x => !x.same);
+  // What a tap on each colour gives with the other choices as they are: the choice, its price text and what else changes
+  const taps = (p, ids, k, full) => p.options[k].values.filter(x => offered(p, ids, k, x.id)).map(x => {
+    const y = [...ids]; y[k] = x.id; const v = closest(p, y, k);
+    return { id: x.id, v, text: priceText(p, v, full), also: changes(p, y, v, isRequest(p, resolve(p, ids))).map(c => c.name).join(', ') };
+  });
+  // Prices under the colours. null when no storage, condition or box makes one colour differ from another: then the page shows plain dots.
+  // It is worked out for everything below the options above the colour, so the layout stays still while the customer chooses.
+  const differs = {};
+  const colours = (p, ids, full) => {
+    const k = p.options.findIndex(o => o.type === 'swatch' && o.values.length > 1); if (k < 0) return null;
+    const above = ids.slice(0, k), key = [p.id, ...above].join('+');
+    differs[key] ??= [...choices(p), ...requests(p)].map(v => v.split('+')).filter(x => above.every((id, i) => id === x[i])).some(x => [false, true].some(b => new Set(taps(p, x, k, b).map(t => t.text + t.also)).size > 1));
+    if (!differs[key]) return null;
+    const list = taps(p, ids, k, full), used = list.filter(t => condition(p, t.v) === 'Used');
+    return { k, list, note: condition(p, resolve(p, ids)) === 'Used' && new Set(used.map(t => t.text)).size > 1 };
+  };
   const say = (o, x) => x.name === 'Ask the shop' ? `${o.name}: ask the shop` : x.name;
   // Without full, a used phone that still has the box choice open says nothing about the box
   const label = (p, v, skip = '', full) => {
@@ -82,7 +103,7 @@
   const total = (l = lines()) => l.reduce((n, x) => n + (x.ok ? x.unit * x.qty : 0), 0);
 
   globalThis.CE = {
-    D, byId, money, ASK, has, sold, requests, isRequest, resolve, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, koko, MAX,
+    D, byId, money, ASK, has, sold, requests, isRequest, resolve, values, price, priceText, isFrom, isOut, choices, first, lowest, lowText, closest, offered, changes, colours, label, optionOf, condition, boxMode, boxText, picture, image, stage, fits, koko, MAX,
     bag: {
       lines, total,
       count: () => lines().reduce((n, l) => n + l.qty, 0),

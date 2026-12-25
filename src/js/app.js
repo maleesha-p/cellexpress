@@ -154,14 +154,20 @@
       p.options.forEach((o, k) => {
         const e = $(`#o${k}-name`), x = c.split('+'); if (e && x[k]) e.textContent = o.values.find(y => y.id === x[k]).name;
         const state = id => { const y = [...x]; y[k] = id; const w = o.name === 'Box' ? y.join('+') : CE.resolve(p, y); if (CE.isRequest(p, w)) return CE.closest(p, y, k) === w ? 'request' : 'other'; if (ask && !CE.has(p, w)) { const near = CE.closest(p, y, k); if (near.startsWith(w + '+')) return CE.isOut(p, near) ? 'none' : ''; } return CE.has(p, w) ? (CE.isOut(p, w) ? 'none' : '') : 'other'; };
-        // Phones show every choice. Accessories show only what is sold for the options above.
-        const sold = id => phone || CE.choices(p).some(w => { const y = w.split('+'); return y[k] === id && y.slice(0, k).every((z, j) => z === x[j]); });
+        const sold = id => CE.offered(p, x, k, id);
         $$(`input[name=o${k}][type=radio]`, f).forEach(r => {
           const s = state(r.value), box = r.parentElement, t = $('.sr', box); box.hidden = !sold(r.value); box.classList.toggle('none', s === 'none'); box.classList.toggle('other', s === 'other');
           if (t) t.textContent = s === 'none' ? ', out of stock' : s === 'other' ? ', changes your other choices' : s === 'request' && !$('small', box) ? ', brought to order' : '';
         });
         $$(`select[name=o${k}] option`, f).forEach(r => { r.hidden = r.disabled = !sold(r.value); });
       });
+      // The price under each colour is the one a tap on it gives
+      const set = $('.swatches', f);
+      if (set) {
+        const t = CE.colours(p, picked(), f.box?.value === 'full'); set.classList.toggle('priced', !!t); set.classList.toggle('by-two', t?.list.length === 4);
+        $$('.dot', set).forEach(d => { const m = t?.list.find(y => y.id === $('input', d).value); $('.cost', d).textContent = m?.text || ''; $('.also', d).textContent = m?.also || ''; });
+        if ($('#used-note')) $('#used-note').hidden = !t?.note;
+      }
       tint($('.stage'), CE.stage(p, c));
       const key = sw + view; if (key !== shown) { if (shown || sw !== img.dataset.sw) swap(img, ...shot(p, sw, view), `Illustration of ${p.name}${i < 0 ? '' : (p.options[i].type === 'swatch' ? ' in ' : ', ') + CE.values(p, c)[i].name}`); shown = key; }
       if (phone) $$('.views img').forEach(x => { x.src = `assets/img/${p.id}_${sw}_${x.dataset.view}-s.webp`; });
@@ -172,8 +178,9 @@
       const k = /^o\d+$/.test(e.target.name) ? +e.target.name.slice(1) : -1; let moved = '';
       if (k >= 0) {
         const ask = picked(), got = CE.closest(p, ask, k); put(got);
-        // The box is not named when it was not on show before
-        moved = CE.values(p, got).map((x, i) => x.id === ask[i] || (requested || CE.boxMode(p, got)) && p.options[i].name === 'Box' ? '' : `${p.options[i].name}: ${x.name}`).filter(Boolean).join(', ');
+        moved = CE.changes(p, ask, got, requested).map(x => `${x.option}: ${x.name}`).join(', ');
+        // The message comes right under the choice that was tapped, where the customer is looking
+        e.target.closest('fieldset,.field')?.after($('#changed'));
       }
       $('#changed').hidden = !moved; $('#changed').textContent = moved ? `Changed to match: ${moved}${CE.isRequest(p, v()) && moved.endsWith('Brand New') ? ', brought to order' : ''}.` : '';
       draw(); requested = CE.isRequest(p, v()); say(`${moved ? $('#changed').textContent + ' ' : ''}${CE.label(p, v(), '', full())}. ${$('#price').textContent}. ${requested ? 'Brought to order' : $('#stock').textContent}.`); $('#added').hidden = true; });

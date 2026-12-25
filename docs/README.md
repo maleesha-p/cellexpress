@@ -48,6 +48,7 @@ From `website`, with Node and Chrome installed:
 - `node tools/test-pages.mjs 390` (any width, and a height such as `844 390`) checks every page
 - `node tools/test-motion.mjs` checks motion, print, reduced motion and the page without scripts
 - `node tools/test-shop.mjs browse` (also `glass`, `cart`, `checkout`) clicks through the shop. `glass` needs the private lists
+- `node tools/test-colours.mjs taps` (also `taps 1/3`, `2/3`, `3/3`) taps every colour from every choice and checks that the price under it is the main price after the tap. `layout 360 [folder]` checks the look at a width and can save pictures. A product shows prices under its colours only when a colour can change the price, storage or condition; otherwise it keeps plain dots (`CE.colours` in `src/js/store.js`)
 - `node tools/test-request.mjs each` (also `each 1/2`, `each 2/2`, `pages`, `stock`) checks the Brand New iPhones that can be requested. `stock` builds a copy with a changed stock list and checks that a choice switches by itself
 - `node tools/test-menu.mjs 1280 720` (any width and height) checks the menu, the accessories view, the phone row and the footer
 - `node tools/test-budget.mjs amounts` (also `typing`, `fit`, `order`) checks the budget page. `fit` compares the covers and tempered glass for every phone with the shop's list and needs the private lists
